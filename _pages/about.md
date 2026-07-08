@@ -23,7 +23,8 @@ redirect_from:
     <img src="/images/8B550177-F22B-488C-8244-24DA3DFCCC7A_1_105_c.jpeg" alt="Nate S. Woodward" style="width: 180px; border-radius: 50%; border: 2px solid rgba(100, 180, 220, 0.4);">
   </div>
   <div style="text-align: left;">
-    <p style="margin: 0 0 0.3em 0; font-size: 1.1em; font-weight: 500;">PhD Student @ UW-Madison</p>
+    <p style="margin: 0 0 0.3em 0; font-size: 1.1em; font-weight: 500;">Research Fellow @ <a href="https://firstprinciples.com" target="_blank">First Principles</a></p>
+    <p style="margin: 0 0 0.3em 0; font-size: 0.95em; color: rgba(255,255,255,0.7);">PhD Student @ UW-Madison (on leave)</p>
     <p style="margin: 0 0 0.8em 0; font-size: 0.95em; color: rgba(255,255,255,0.7);">MIT '25 Physics + Math</p>
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4em 2em; font-size: 0.95em;">
       <a href="mailto:nwoodward2@wisc.edu"><i class="fas fa-fw fa-envelope"></i> Email</a>
@@ -35,7 +36,9 @@ redirect_from:
   </div>
 </div>
 
-<p>I am a PhD student at the University of Wisconsin–Madison, where I develop machine learning techniques for theoretical physics. My current research focuses on improving LLM reasoning for theoretical physics.</p>
+<p>I am currently a Research Fellow / Member of Technical Staff Intern at <a href="https://firstprinciples.com" target="_blank">First Principles</a>, on leave from my PhD at the University of Wisconsin–Madison until Spring 2027.</p>
+
+<p>My PhD research at UW–Madison focuses on machine learning techniques for theoretical physics, particularly improving LLM reasoning for theoretical physics.</p>
 
 <p>I graduated from MIT in 2025 with degrees in Physics and Mathematics. During my undergraduate studies I worked in <a href="https://physics.mit.edu/faculty/philip-harris/" target="_blank">Professor Phil Harris</a>'s group and with the <a href="https://iaifi.org/" target="_blank">NSF AI Institute for Artificial Intelligence and Fundamental Interactions (IAIFI)</a>, building ML tools for high‑energy physics. My experience spans geometric ML for jet physics, detector readout algorithms, and theoretical QFT calculations.</p>
 
