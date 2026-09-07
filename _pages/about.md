@@ -11,7 +11,7 @@ redirect_from:
 <div id="quantum-foam-header" style="position: relative; width: 100vw; margin-left: calc(-50vw + 50%); height: 300px; margin-bottom: 0; overflow: visible;">
   <div id="header-text-container" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(26, 26, 46, 0.85); padding: 1em 2em; border-radius: 8px; z-index: 10; border: 1px solid rgba(100, 180, 220, 0.3); text-align: center;">
     <h1 style="margin: 0; color: #fff; font-size: 2.1em; font-weight: 300; letter-spacing: 0.08em; white-space: nowrap;">Nate S. Woodward</h1>
-    <p style="margin: 0.4em 0 0 0; color: rgba(100, 180, 220, 0.9); font-size: 1.17em; font-weight: 300; letter-spacing: 0.1em;">ML + Theoretical Physics</p>
+    <p style="margin: 0.4em 0 0 0; color: rgba(100, 180, 220, 0.9); font-size: 1.17em; font-weight: 300; letter-spacing: 0.1em;">ML + Physics</p>
   </div>
 </div>
 <script src="/assets/js/quantum-foam.js"></script>
@@ -38,9 +38,19 @@ redirect_from:
 
 <p>I am currently a Research Fellow / Member of Technical Staff Intern at <a href="https://firstprinciples.com" target="_blank">First Principles</a>, on leave from my PhD at the University of Wisconsin–Madison until Spring 2027.</p>
 
-<p>My PhD research at UW–Madison focuses on machine learning techniques for theoretical physics, particularly improving LLM reasoning for theoretical physics.</p>
+<p>I'm broadly interested in self-learning LLMs for scientific reasoning, with a focus on domain-specific post-training for physics and synthetic data.</p>
 
 <p>I graduated from MIT in 2025 with degrees in Physics and Mathematics. During my undergraduate studies I worked in <a href="https://physics.mit.edu/faculty/philip-harris/" target="_blank">Professor Phil Harris</a>'s group and with the <a href="https://iaifi.org/" target="_blank">NSF AI Institute for Artificial Intelligence and Fundamental Interactions (IAIFI)</a>, building ML tools for high‑energy physics. My experience spans geometric ML for jet physics, detector readout algorithms, and theoretical QFT calculations.</p>
+
+<h2>Industry Experience</h2>
+
+<div style="margin-bottom: 1.5em;">
+  <div style="display: flex; justify-content: space-between; gap: 1em; flex-wrap: wrap;">
+    <strong><a href="https://firstprinciples.com" target="_blank" rel="noopener">First Principles</a></strong>
+    <span>July – December 2026</span>
+  </div>
+  <p style="margin: 0.2em 0 0 0;">Research Fellow / Member of Technical Staff Intern</p>
+</div>
 
 <h2>Recent Publications</h2>
 
