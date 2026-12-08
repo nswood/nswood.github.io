@@ -50,7 +50,7 @@ redirect_from:
 </section>
 
 <section class="rh-work" aria-labelledby="rh-open-work">
-  <h2 id="rh-open-work">Open work</h2>
+  <h2 id="rh-open-work">Selected open work</h2>
 
   <article class="rh-entry" aria-labelledby="rh-data-title">
     <div class="rh-entry-copy">
@@ -153,6 +153,7 @@ redirect_from:
     {% assign hle_result = research.quark.results | where: 'id', 'hle' | first %}
     {% include research-hle-frontier.html models=research.quark.frontier model_card=research.quark.url max_parameters=research.quark.frontier_max_parameters base_model=research.quark.series.first baseline=hle_result.values.first %}
   </article>
+  <p class="rh-note">See my <a href="{{ site.author.googlescholar | escape }}">publications</a> for a complete list of my work.</p>
 </section>
 
 <section class="rh-talks" id="talks" aria-labelledby="rh-talks-title">
