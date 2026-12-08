@@ -91,7 +91,7 @@ redirect_from:
         <h3 id="rh-qft-title"><a href="{{ research.qft.journal }}">Fine-tuning on VerifiableQFT <span class="rh-journal">(MLST Journal)</span></a></h3>
         <time class="rh-release-date" datetime="{{ research.qft.publication_date | date: '%Y-%m' }}">{{ research.qft.publication_date | date: '%b %Y' }}</time>
       </div>
-      <p>We compared reinforcement learning and supervised fine-tuning on a 7B model.</p>
+      <p>We compared reinforcement learning and supervised fine-tuning on a 7B model using our VerifiableQFT dataset.</p>
     </div>
     <div class="rh-training-pair">
       <div class="rh-chart-heading">
