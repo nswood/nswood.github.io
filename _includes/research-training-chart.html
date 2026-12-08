@@ -5,7 +5,14 @@
   <figcaption id="rh-caption-{{ curve.id }}">
     <strong>{{ curve.label }}</strong>
   </figcaption>
-  <canvas role="img" aria-labelledby="rh-caption-{{ curve.id }} rh-validation-caption" aria-describedby="rh-scores-{{ curve.id }} rh-training-duration-{{ curve.id }} rh-uncertainty-{{ curve.id }}" hidden></canvas>
+  <svg role="img" aria-labelledby="rh-caption-{{ curve.id }} rh-validation-caption" aria-describedby="rh-scores-{{ curve.id }} rh-training-duration-{{ curve.id }} rh-uncertainty-{{ curve.id }}" hidden>
+    <path class="rh-training-gridlines"></path>
+    <g class="rh-training-ticks"></g>
+    <path class="rh-training-curve"></path>
+    <path class="rh-training-whiskers"></path>
+    <g class="rh-training-checkpoints"></g>
+    <circle class="rh-training-marker" r="3.5"></circle>
+  </svg>
   <div class="rh-training-controls">
     <span id="rh-scores-{{ curve.id }}">{{ curve.points.first | last }}% → {{ curve.points.last | last }}%</span>
     <span id="rh-training-duration-{{ curve.id }}">{{ curve.runtime }}</span>

@@ -178,7 +178,14 @@
   margin-top: 0;
 }
 .rh-training-sft { --rh-chart-ink: var(--rh-sft); --rh-training-axis-width: 0px; }
-.rh-training canvas { display: block; width: 100%; height: clamp(125px, 18vw, 145px); }
+.rh-training svg { display: block; width: 100%; height: clamp(125px, 18vw, 145px); }
+.rh-training-gridlines, .rh-training-curve, .rh-training-whiskers { fill: none; }
+.rh-training-gridlines { stroke: var(--rh-rule); stroke-width: 1px; shape-rendering: crispEdges; }
+.rh-training-ticks { fill: var(--rh-muted); font: 11px var(--rh-mono); }
+.rh-training-curve, .rh-training-whiskers { stroke: var(--rh-chart-ink); }
+.rh-training-curve { stroke-width: 2px; stroke-linejoin: round; }
+.rh-training-whiskers { stroke-width: 1px; }
+.rh-training-checkpoints, .rh-training-marker { fill: var(--rh-chart-ink); }
 .rh-training-controls {
   display: flex;
   flex-wrap: wrap;

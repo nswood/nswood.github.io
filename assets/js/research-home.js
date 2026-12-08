@@ -130,120 +130,107 @@
 
   function trainingChart(panel) {
     const run = JSON.parse(panel.querySelector('script[type="application/json"]').textContent);
-    const canvas = panel.querySelector('canvas');
-    const context = canvas.getContext('2d');
-    if (!context) return null;
-
+    const svg = panel.querySelector('svg');
+    const grid = svg.querySelector('.rh-training-gridlines');
+    const ticks = svg.querySelector('.rh-training-ticks');
+    const curve = svg.querySelector('.rh-training-curve');
+    const whiskers = svg.querySelector('.rh-training-whiskers');
+    const checkpoints = svg.querySelector('.rh-training-checkpoints');
+    const marker = svg.querySelector('.rh-training-marker');
+    const createSvg = tag => document.createElementNS('http://www.w3.org/2000/svg', tag);
     const last = run.points.length - 1;
     const lastStep = run.points[last][0];
     const startError = Number(panel.dataset.startError);
     const endError = Number(panel.dataset.endError);
+    const dots = run.points.slice(0, run.illustrative ? 1 : run.points.length).map(() => {
+      const dot = createSvg('circle');
+      dot.setAttribute('r', 2.5);
+      checkpoints.append(dot);
+      return dot;
+    });
     let position = 0;
+    let x;
+    let y;
+
+    function placeDot(dot, step, score) {
+      dot.setAttribute('cx', x(step));
+      dot.setAttribute('cy', y(score));
+    }
+
+    function whiskerPath(step, score, error) {
+      const center = x(step);
+      const upper = y(score + error);
+      const lower = y(score - error);
+      return `M${center} ${upper} V${lower} M${center - 3} ${upper} h6 M${center - 3} ${lower} h6`;
+    }
 
     function draw() {
+      if (!x) return;
       const index = Math.floor(position);
       const fraction = position - index;
       const [checkpoint, accuracy] = run.points[index];
       const [nextCheckpoint, nextAccuracy] = run.points[Math.min(index + 1, last)];
       const step = checkpoint + (nextCheckpoint - checkpoint) * fraction;
       const score = accuracy + (nextAccuracy - accuracy) * fraction;
-      const { width, height } = canvas.getBoundingClientRect();
-      if (!width || !height) return;
+      const points = run.points.slice(0, index + 1).map(([step, score]) => `${x(step)} ${y(score)}`);
+      curve.setAttribute('d', `M${points.join(' L')} L${x(step)} ${y(score)}`);
 
-      const scale = Math.min(window.devicePixelRatio || 1, 2);
-      const pixelWidth = Math.round(width * scale);
-      const pixelHeight = Math.round(height * scale);
-      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-        canvas.width = pixelWidth;
-        canvas.height = pixelHeight;
+      const startWhisker = whiskerPath(...run.points[0], startError);
+      const endWhisker = position === last ? whiskerPath(lastStep, score, endError) : '';
+      whiskers.setAttribute('d', `${startWhisker} ${endWhisker}`);
+      for (const [pointIndex, dot] of dots.entries()) {
+        dot.toggleAttribute('hidden', run.illustrative ? position === 0 : pointIndex > index);
       }
-      context.setTransform(scale, 0, 0, scale, 0, 0);
-      context.clearRect(0, 0, width, height);
+      placeDot(marker, step, score);
+    }
 
-      const colors = getComputedStyle(panel);
-      const axisWidth = parseFloat(colors.getPropertyValue('--rh-training-axis-width'));
+    function addTick(label, left, top, anchor) {
+      const tick = createSvg('text');
+      tick.setAttribute('x', left);
+      tick.setAttribute('y', top);
+      tick.setAttribute('text-anchor', anchor);
+      tick.setAttribute('dominant-baseline', 'central');
+      tick.textContent = label;
+      ticks.append(tick);
+      return tick;
+    }
+
+    function layout() {
+      const { width, height } = svg.getBoundingClientRect();
+      if (!width || !height) return;
+      const axisWidth = parseFloat(getComputedStyle(panel).getPropertyValue('--rh-training-axis-width'));
       const left = axisWidth + 4;
+      const right = width - 20;
       const top = 12;
-      const plotWidth = width - left - 20;
       const plotHeight = height - top - 27;
-      const x = value => left + plotWidth * value / lastStep;
-      const y = value => top + plotHeight * (60 - value) / 30;
-      const rule = colors.getPropertyValue('--rh-rule').trim();
-      const ink = colors.getPropertyValue('--rh-muted').trim();
-      const accent = colors.getPropertyValue('--rh-chart-ink').trim();
+      x = value => left + (right - left) * value / lastStep;
+      y = value => top + plotHeight * (60 - value) / 30;
+      svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
 
-      context.font = '11px ui-monospace, monospace';
-      context.textAlign = 'right';
-      context.textBaseline = 'middle';
-      context.strokeStyle = rule;
-      context.fillStyle = ink;
-      for (let value = 30; value <= 60; value += 10) {
-        context.beginPath();
-        context.moveTo(left, y(value));
-        context.lineTo(left + plotWidth, y(value));
-        context.stroke();
-        if (axisWidth > 0) context.fillText(`${value}%`, left - 5, y(value));
+      ticks.replaceChildren();
+      const accuracyTicks = [30, 40, 50, 60];
+      grid.setAttribute('d', accuracyTicks.map(value => `M${left} ${y(value)} H${right}`).join(' '));
+      if (axisWidth > 0) {
+        for (const value of accuracyTicks) addTick(`${value}%`, left - 5, y(value), 'end');
       }
 
       const lastLabel = `${numberFormat.format(lastStep)} ${run.unit.toLowerCase()}s`;
-      const lastLabelLeft = width - 1 - context.measureText(lastLabel).width;
-      context.textAlign = 'center';
+      const lastTick = addTick(lastLabel, width - 1, height - 11, 'end');
+      const lastLabelLeft = width - 1 - lastTick.getComputedTextLength();
       for (let value = 0; value + run.tick / 2 < lastStep; value += run.tick) {
-        const label = numberFormat.format(value);
-        if (x(value) + context.measureText(label).width / 2 + 8 > lastLabelLeft) break;
-        context.fillText(label, x(value), height - 11);
-      }
-      context.textAlign = 'right';
-      context.fillText(lastLabel, width - 1, height - 11);
-
-      context.beginPath();
-      context.strokeStyle = accent;
-      context.lineWidth = 2;
-      context.lineJoin = 'round';
-      const [firstStep, firstScore] = run.points[0];
-      context.moveTo(x(firstStep), y(firstScore));
-      for (const [pointStep, pointScore] of run.points.slice(1, index + 1)) {
-        context.lineTo(x(pointStep), y(pointScore));
-      }
-      context.lineTo(x(step), y(score));
-      context.stroke();
-
-      function whisker(checkpoint, accuracy, error) {
-        const center = x(checkpoint);
-        const upper = y(accuracy + error);
-        const lower = y(accuracy - error);
-        context.moveTo(center, upper);
-        context.lineTo(center, lower);
-        context.moveTo(center - 3, upper);
-        context.lineTo(center + 3, upper);
-        context.moveTo(center - 3, lower);
-        context.lineTo(center + 3, lower);
-      }
-
-      context.beginPath();
-      context.lineWidth = 1;
-      whisker(firstStep, firstScore, startError);
-      if (position === last) whisker(lastStep, score, endError);
-      context.stroke();
-      context.fillStyle = accent;
-      if (!run.illustrative) {
-        for (const [pointStep, pointScore] of run.points.slice(0, index + 1)) {
-          context.beginPath();
-          context.arc(x(pointStep), y(pointScore), 2.5, 0, 2 * Math.PI);
-          context.fill();
+        const tick = addTick(numberFormat.format(value), x(value), height - 11, 'middle');
+        if (x(value) + tick.getComputedTextLength() / 2 + 8 > lastLabelLeft) {
+          tick.remove();
+          break;
         }
-      } else if (position > 0) {
-        context.beginPath();
-        context.arc(x(firstStep), y(firstScore), 2.5, 0, 2 * Math.PI);
-        context.fill();
       }
-      context.beginPath();
-      context.arc(x(step), y(score), 3.5, 0, 2 * Math.PI);
-      context.fill();
+      for (const [index, dot] of dots.entries()) placeDot(dot, ...run.points[index]);
+      draw();
     }
 
-    canvas.hidden = false;
-    new ResizeObserver(draw).observe(canvas);
+    svg.removeAttribute('hidden');
+    layout();
+    new ResizeObserver(layout).observe(svg);
     return progress => {
       position = progress * last;
       draw();
