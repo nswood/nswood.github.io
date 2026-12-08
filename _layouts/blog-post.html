@@ -1,0 +1,26 @@
+---
+layout: home
+---
+
+<article class="rh-blog rh-blog-post" aria-labelledby="rh-blog-title">
+  <header>
+    <a class="rh-blog-back" href="{{ '/blog/' | relative_url }}">← All posts</a>
+    <h1 id="rh-blog-title">{{ page.title | escape }}</h1>
+    <p class="rh-blog-meta">
+      <time datetime="{{ page.date | date: '%Y-%m-%d' }}">{{ page.date | date: '%b %-d, %Y' }}</time>
+      {% if page.read_time %} · {% include read-time.html %}{% endif %}
+    </p>
+  </header>
+
+  <div class="rh-blog-prose">
+    {{ content }}
+  </div>
+
+  <footer class="rh-blog-meta">
+    {% include page__taxonomy.html %}
+    {% if page.share %}{% include social-share.html %}{% endif %}
+    {% include post_pagination.html %}
+  </footer>
+
+  {% if site.comments.provider and page.comments %}{% include comments.html %}{% endif %}
+</article>

@@ -1,0 +1,28 @@
+<div class="rh-score-plot">
+  <ul class="rh-chart-legend" aria-hidden="true">
+    {% for series in include.series reversed %}
+      <li><span class="rh-score-key rh-score-{{ series.kind }}"></span>{{ series.name }}</li>
+    {% endfor %}
+  </ul>
+  {% for result in include.results %}
+    <div class="rh-score-row" role="group" aria-label="{{ result.name | escape }}">
+      <strong aria-hidden="true">{{ result.name }}</strong>
+      <div class="rh-score-bars">
+        {% for series in include.series reversed %}
+          {% assign score = result.values[forloop.rindex0] %}
+          <div class="rh-score-series rh-score-{{ series.kind }}">
+            <div class="rh-score-track" aria-hidden="true">
+              <span class="rh-score-fill" style="--score: {{ score }}%; --baseline: {{ result.values.first }}%;">
+                <img src="{{ series.icon | prepend: '/images/' | relative_url }}" alt="" width="14" height="14">
+              </span>
+            </div>
+            <span class="rh-score-value">
+              <span class="rh-metric-readable">{{ series.name }} {{ score }}%</span>
+              <span data-score-value aria-hidden="true">{{ score }}%</span>
+            </span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endfor %}
+</div>

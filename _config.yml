@@ -12,7 +12,7 @@ site_theme               : "dark"
 title                    : "Nate S. Woodward"
 title_separator          : "-"
 name                     : &name "Nate Woodward"
-description              : &description "Research Fellow @ First Principles | PhD student @ UW - Madison (on leave), MIT '25"
+description              : &description "Physics PhD student at UW–Madison (on leave). Previously MTS Research intern, model training at FirstPrinciples."
 url                      : https://nswood.github.io # the base hostname & protocol for your site e.g. "https://[your GitHub username].github.io" or if you already have some other page hosted on Github then use "https://[your GitHub username].github.io/[Your Repo Name]"
 baseurl                  : "" # the subpath of your site, e.g. "/blog"
 repository               : "nswood/nswood.github.io"
@@ -22,12 +22,12 @@ repository               : "nswood/nswood.github.io"
 #               Additional customization can be done by editing /_includes/author-profile.html
 author:
   # Biographic information
-  avatar           : "8B550177-F22B-488C-8244-24DA3DFCCC7A_1_105_c.jpeg"
+  avatar           : "nate-woodward-portrait.jpg"
   name             : "Nate S. Woodward"
   pronouns         : # example: "she/her"  
-  bio              : "Research Fellow @ First Principles | ML & Physics PhD student at UW - Madison (on leave), MIT Math & Physics '25"
+  bio              : "Physics PhD student at UW–Madison (on leave). Previously MTS Research intern, model training at FirstPrinciples (July–Dec 2026). Former NSF IAIFI Junior Investigator. MIT Physics and Mathematics ’25."
   location         : "Madison, WI"
-  employer         : "First Principles"
+  employer         :
   uri              : # URL
   email            : "nwoodward2@wisc.edu" 
 
@@ -149,7 +149,9 @@ social:
 
 # Analytics
 analytics:
-  provider               :  "false" # false (default), "google", "google-universal", "google-analytics-4", "custom"
+  provider               :  "goatcounter" # "false" disables analytics
+  goatcounter:
+    code                 :  "" # Account subdomain from https://<code>.goatcounter.com
   google:
     tracking_id          :
 
@@ -239,8 +241,8 @@ defaults:
       path: ""
       type: posts
     values:
-      layout: single
-      author_profile: true
+      layout: blog-post
+      section: blog
       read_time: true
       comments: true
       share: true

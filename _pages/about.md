@@ -2,84 +2,160 @@
 layout: home
 permalink: /
 title: ""
+description: I build datasets and RL environments for science and R&D, post-train specialized models, and study RSI & self-play for science.
 author_profile: false
 redirect_from:
   - /about/
   - /about.html
 ---
 
-<div id="quantum-foam-header" style="position: relative; width: 100vw; margin-left: calc(-50vw + 50%); height: 300px; margin-bottom: 0; overflow: visible;">
-  <div id="header-text-container" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(26, 26, 46, 0.85); padding: 1em 2em; border-radius: 8px; z-index: 10; border: 1px solid rgba(100, 180, 220, 0.3); text-align: center;">
-    <h1 style="margin: 0; color: #fff; font-size: 2.1em; font-weight: 300; letter-spacing: 0.08em; white-space: nowrap;">Nate S. Woodward</h1>
-    <p style="margin: 0.4em 0 0 0; color: rgba(100, 180, 220, 0.9); font-size: 1.17em; font-weight: 300; letter-spacing: 0.1em;">ML + Physics</p>
-  </div>
-</div>
-<script src="/assets/js/quantum-foam.js"></script>
+{% assign research = site.data.home_research %}
+<header class="rh-intro">
+  <h1>Thinking about data for scientific reasoning</h1>
+  <img class="rh-intro-portrait" src="{{ site.author.avatar | prepend: '/images/' | relative_url }}" alt="Portrait of Nate S. Woodward" width="512" height="512">
+  <p>{{ page.description | escape }}</p>
+  <dl class="rh-bio">
+    <dt>Current</dt>
+    <dd>
+      <ul>
+        <li>
+          <span>UW–Madison · Physics PhD</span>
+          <span class="rh-bio-date"><time datetime="2025-05">May 2025</time>–present</span>
+        </li>
+      </ul>
+    </dd>
+    <dt>Prior</dt>
+    <dd>
+      <ul>
+        <li>
+          <span><a href="https://firstprinciples.com/">FirstPrinciples</a> · MTS Research intern, model training</span>
+          <span class="rh-bio-date"><time datetime="2026-07">July</time>–<time datetime="2026-12">Dec 2026</time></span>
+        </li>
+        <li>
+          <span><a href="https://iaifi.org/alumni.html">NSF IAIFI</a> · Junior Investigator</span>
+          <span class="rh-bio-date"><time datetime="2022-05">May 2022</time>–<time datetime="2025-05">May 2025</time></span>
+        </li>
+        <li>
+          <span>MIT · Physics and Mathematics · Research advisor <a href="https://physics.mit.edu/faculty/philip-harris/">Phil Harris</a></span>
+          <span class="rh-bio-date"><time datetime="2021-08">Aug 2021</time>–<time datetime="2025-05">May 2025</time></span>
+        </li>
+      </ul>
+    </dd>
+  </dl>
+</header>
 
-<div style="max-width: 800px; margin: 2.5em auto; padding: 0 2.5em;">
+<section class="rh-job-search" id="job-search" aria-labelledby="rh-job-search-title">
+  <h2 id="rh-job-search-title">Job search</h2>
+  <p>I’m looking for full-time roles in SF or NYC focused on data, RL environments, and post-training for science and R&amp;D. I’m available to start anytime in 2027. <a href="mailto:{{ site.author.email }}">Email me</a>.</p>
+</section>
 
-<div style="display: flex; align-items: center; gap: 2.5em; margin-bottom: 2.5em; flex-wrap: wrap; justify-content: center;">
-  <div style="flex-shrink: 0;">
-    <img src="/images/8B550177-F22B-488C-8244-24DA3DFCCC7A_1_105_c.jpeg" alt="Nate S. Woodward" style="width: 180px; border-radius: 50%; border: 2px solid rgba(100, 180, 220, 0.4);">
-  </div>
-  <div style="text-align: left;">
-    <p style="margin: 0 0 0.3em 0; font-size: 1.1em; font-weight: 500;">Research Fellow @ <a href="https://firstprinciples.com" target="_blank">First Principles</a></p>
-    <p style="margin: 0 0 0.3em 0; font-size: 0.95em; color: rgba(255,255,255,0.7);">PhD Student @ UW-Madison (on leave)</p>
-    <p style="margin: 0 0 0.8em 0; font-size: 0.95em; color: rgba(255,255,255,0.7);">MIT '25 Physics + Math</p>
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4em 2em; font-size: 0.95em;">
-      <a href="mailto:nwoodward2@wisc.edu"><i class="fas fa-fw fa-envelope"></i> Email</a>
-      <a href="https://github.com/nswood"><i class="fab fa-fw fa-github"></i> GitHub</a>
-      <a href="https://scholar.google.com/citations?user=4nDrH1cAAAAJ&hl=en"><i class="ai ai-google-scholar"></i> Scholar</a>
-      <a href="https://www.linkedin.com/in/nswoodward"><i class="fab fa-fw fa-linkedin"></i> LinkedIn</a>
+<section class="rh-work" aria-labelledby="rh-open-work">
+  <h2 id="rh-open-work">Open work</h2>
 
+  <article class="rh-entry" aria-labelledby="rh-data-title">
+    <div class="rh-entry-copy">
+      <div class="rh-dataset-heading">
+        <h3 id="rh-data-title">
+          <a class="rh-hub-link" href="{{ research.dataset.url }}">
+            VerifiableQFT <img src="{{ '/images/hugging-face.svg' | relative_url }}" alt="on Hugging Face" width="20" height="20">
+          </a>
+        </h3>
+        <a class="rh-dataset-code" href="https://github.com/nswood/VerifiableTPData" title="Generation code">
+          <img src="{{ '/images/github.svg' | relative_url }}" alt="Generation code on GitHub" width="20" height="20">
+        </a>
+        <time class="rh-release-date" datetime="{{ research.dataset.release_date | date: '%Y-%m' }}">{{ research.dataset.release_date | date: '%b %Y' }}</time>
+      </div>
+      <p>A verifiable dataset for post-training and evaluating language models on quantum field theory (QFT).</p>
     </div>
-  </div>
-</div>
+    <div class="rh-downloads" data-dataset-api="{{ research.dataset.api | escape }}">
+      <dl class="rh-metrics">
+        <div>
+          <dt>30-day downloads</dt>
+          <dd data-downloads="downloads">{{ research.dataset.downloads }}</dd>
+        </div>
+        <div>
+          <dt>All-time downloads</dt>
+          <dd data-downloads="downloadsAllTime">{{ research.dataset.downloads_all_time }}</dd>
+        </div>
+        <div><dt>Problems</dt><dd>{{ research.dataset.problems }}</dd></div>
+        <div><dt>Reasoning traces</dt><dd>{{ research.dataset.traces }}</dd></div>
+        <div><dt>Trace tokens</dt><dd>{{ research.dataset.tokens }}</dd></div>
+      </dl>
+      <p class="rh-note" data-download-note>Downloads as of {{ research.dataset.snapshot_date | date: "%b %-d, %Y" }}.</p>
+    </div>
+  </article>
 
-<p>I am currently a Research Fellow / Member of Technical Staff Intern at <a href="https://firstprinciples.com" target="_blank">First Principles</a>, on leave from my PhD at the University of Wisconsin–Madison until Spring 2027.</p>
+  <article class="rh-entry" aria-labelledby="rh-qft-title" data-qft-charts>
+    <div class="rh-entry-copy">
+      <div class="rh-entry-heading">
+        <h3 id="rh-qft-title"><a href="{{ research.qft.journal }}">Fine-tuning on VerifiableQFT <span class="rh-journal">(MLST Journal)</span></a></h3>
+        <time class="rh-release-date" datetime="{{ research.qft.publication_date | date: '%Y-%m' }}">{{ research.qft.publication_date | date: '%b %Y' }}</time>
+      </div>
+      <p>We compared reinforcement learning and supervised fine-tuning on a 7B model.</p>
+    </div>
+    <div class="rh-training-pair">
+      <div class="rh-chart-heading">
+        <strong id="rh-validation-caption">Easy QFT validation · mean@5</strong>
+        <button type="button" data-replay-charts hidden>Replay charts</button>
+      </div>
+      <div class="rh-training-grid">
+        {% assign easy_qft_errors = research.qft.synthetic.first.errors %}
+        {% include research-training-chart.html run=research.qft.rl errors=easy_qft_errors end_index=1 %}
+        {% include research-training-chart.html run=research.qft.sft errors=easy_qft_errors end_index=2 %}
+      </div>
+    </div>
+    <div class="rh-benchmark-results">
+      <div class="rh-chart-heading">
+        <strong>Final accuracy · mean@5</strong>
+        <ul class="rh-chart-legend" aria-hidden="true">
+          {% for series in research.qft.series %}
+            <li><span class="rh-bar-{{ series.kind }}"></span>{{ series.name }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div class="rh-benchmark-grid">
+        {% include research-benchmark-bars.html title="Synthetic QFT" series=research.qft.series results=research.qft.synthetic maximum=70 %}
+        {% include research-benchmark-bars.html title="Generalization" series=research.qft.series results=research.qft.benchmarks maximum=40 %}
+      </div>
+      <p class="rh-note rh-chart-note">Gold marks the highest score in each group. Whiskers show bootstrap standard deviation.</p>
+    </div>
+  </article>
 
-<p>I'm broadly interested in self-learning LLMs for scientific reasoning, with a focus on domain-specific post-training for physics and synthetic data.</p>
+  <article class="rh-entry" id="quark" aria-labelledby="rh-quark-title" data-quark-benchmarks>
+    <div class="rh-entry-copy">
+      <div class="rh-quark-heading">
+        <div class="rh-entry-heading">
+          <h3 id="rh-quark-title">
+            <a class="rh-hub-link" href="{{ research.quark.collection }}">
+              <img src="{{ '/images/firstprinciples-logo.webp' | relative_url }}" alt="FirstPrinciples" width="24" height="24">
+              Quark <img src="{{ '/images/hugging-face.svg' | relative_url }}" alt="collection on Hugging Face" width="20" height="20">
+            </a>
+          </h3>
+          <time class="rh-release-date" datetime="{{ research.quark.release_date | date: '%Y-%m' }}">{{ research.quark.release_date | date: '%b %Y' }}</time>
+        </div>
+        <div class="rh-quark-downloads" data-model-downloads="{{ research.quark.downloads_api | escape }}" data-model-ids="{{ research.quark.model_ids | jsonify | escape }}">
+          <strong data-model-total>{{ research.quark.downloads }}</strong> 30-day downloads <span>(bf16 + Q8_0)</span>
+          <small data-model-download-note>As of {{ research.quark.snapshot_date | date: "%b %-d, %Y" }}</small>
+        </div>
+      </div>
+      <p>I wrote Quark’s post-training plan, and our team fine-tuned the model on about 200,000 verified solutions across science, math, and coding.</p>
+    </div>
+    <figure class="rh-quark-comparison">
+      <figcaption>
+        <strong>Matched benchmark accuracy</strong>
+        <span class="rh-chart-actions">
+          <button type="button" data-replay-bars hidden>Replay Quark</button>
+          <a href="{{ research.quark.url }}#results">Full results</a>
+        </span>
+      </figcaption>
+      {% include research-score-plot.html series=research.quark.series results=research.quark.results %}
+    </figure>
+    {% assign hle_result = research.quark.results | where: 'id', 'hle' | first %}
+    {% include research-hle-frontier.html models=research.quark.frontier model_card=research.quark.url max_parameters=research.quark.frontier_max_parameters base_model=research.quark.series.first baseline=hle_result.values.first %}
+  </article>
+</section>
 
-<p>I graduated from MIT in 2025 with degrees in Physics and Mathematics. During my undergraduate studies I worked in <a href="https://physics.mit.edu/faculty/philip-harris/" target="_blank">Professor Phil Harris</a>'s group and with the <a href="https://iaifi.org/" target="_blank">NSF AI Institute for Artificial Intelligence and Fundamental Interactions (IAIFI)</a>, building ML tools for high‑energy physics. My experience spans geometric ML for jet physics, detector readout algorithms, and theoretical QFT calculations.</p>
-
-<h2>Industry Experience</h2>
-
-<div style="margin-bottom: 1.5em;">
-  <div style="display: flex; justify-content: space-between; gap: 1em; flex-wrap: wrap;">
-    <strong><a href="https://firstprinciples.com" target="_blank" rel="noopener">First Principles</a></strong>
-    <span>July – December 2026</span>
-  </div>
-  <p style="margin: 0.2em 0 0 0;">Research Fellow / Member of Technical Staff Intern</p>
-</div>
-
-<h2>Recent Publications</h2>
-
-{% assign sorted_pubs = site.publications | sort: "date" | reverse %}
-
-{% for post in sorted_pubs limit:3 %}
-{% if post.link %}
-<p style="margin: 0.5em 0;">• <a href="{{ post.link }}">{{ post.title }}</a> ({{ post.date | date: "%Y" }})</p>
-{% elsif post.paperurl %}
-<p style="margin: 0.5em 0;">• <a href="{{ post.paperurl }}">{{ post.title }}</a> ({{ post.date | date: "%Y" }})</p>
-{% else %}
-<p style="margin: 0.5em 0;">• <a href="{{ post.url }}">{{ post.title }}</a> ({{ post.date | date: "%Y" }})</p>
-{% endif %}
-{% endfor %}
-
-<h2>Recent Posts</h2>
-
-{% for post in site.posts limit:3 %}
-{% if post.title %}
-<p style="margin: 0.5em 0;">• <a href="{{ post.url }}">{{ post.title }}</a> ({{ post.date | date: "%Y-%m-%d" }})</p>
-{% endif %}
-{% endfor %}
-
-<h2>Recent Talks</h2>
-
-{% assign sorted_talks = site.talks | sort: "date" | reverse %}
-
-{% for post in sorted_talks limit:3 %}
-<p style="margin: 0.5em 0;">• <a href="{{ post.url }}">{{ post.title }}</a> ({{ post.date | date: "%Y" }})</p>
-{% endfor %}
-
-</div>
+<section class="rh-talks" id="talks" aria-labelledby="rh-talks-title">
+  <h2 id="rh-talks-title">Talks &amp; Posters</h2>
+  {% include talk-links.html %}
+</section>

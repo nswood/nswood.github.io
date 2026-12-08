@@ -1,0 +1,43 @@
+{% assign axis_max = 35 %}
+<figure class="rh-quark-comparison">
+  <figcaption>
+    <strong>Text-only HLE at release · up to {{ include.max_parameters }}B</strong>
+    <a href="{{ include.model_card }}#hle-accuracy-against-model-size">Release comparison</a>
+  </figcaption>
+  <div class="rh-hle-chart" data-hle-chart="{{ axis_max }}" data-max-parameters="{{ include.max_parameters }}">
+    <div class="rh-hle-plot">
+      <div class="rh-hle-grid" aria-hidden="true">
+        {% assign accuracy_ticks = "0,10,20,30" | split: "," %}
+        {% for tick in accuracy_ticks %}
+          <span style="--hle-y: {{ tick | times: 100.0 | divided_by: axis_max }}%" data-tick="{{ tick }}{% if forloop.last %}%{% endif %}"></span>
+        {% endfor %}
+      </div>
+      <div class="rh-hle-frontier" aria-hidden="true" hidden></div>
+      <ul class="rh-hle-points">
+        <li class="rh-hle-point rh-hle-base" data-parameters="{{ include.base_model.parameters }}" data-accuracy="{{ include.baseline }}" style="--hle-y: {{ include.baseline | times: 100.0 | divided_by: axis_max }}%;" title="{{ include.base_model.name | escape }} (base) · {{ include.baseline }}%">
+          <span class="rh-hle-label">{{ include.base_model.name | escape }} <span class="rh-hle-base-tag">(base)</span> <span class="rh-hle-value">{{ include.baseline }}%</span></span>
+        </li>
+        {% for model in include.models %}
+          {% if model.parameters > include.max_parameters %}{% continue %}{% endif %}
+          <li class="rh-hle-point{% if model.featured %} rh-hle-featured{% endif %}" data-parameters="{{ model.parameters }}" data-accuracy="{{ model.hle }}" style="--hle-y: {{ model.hle | times: 100.0 | divided_by: axis_max }}%;" title="{{ model.name | escape }}, {{ model.parameters }}B · {{ model.hle }}%">
+            {% if model.featured %}<img class="rh-hle-logo" src="{{ '/images/firstprinciples-logo.webp' | relative_url }}" alt="" width="16" height="16">{% endif %}
+            <span class="rh-hle-label">{{ model.name }} <span class="rh-hle-value">
+              {%- if model.featured -%}
+                <span class="rh-metric-readable">{{ model.hle }}%</span><span data-hle-score aria-hidden="true">{{ model.hle }}%</span>
+              {%- else -%}
+                {{ model.hle }}%
+              {%- endif %} · {{ model.parameters }}B</span></span>
+          </li>
+        {% endfor %}
+      </ul>
+      <div class="rh-hle-model-ticks" aria-hidden="true">
+        <span data-parameters="10">10B</span>
+        <span data-parameters="20">20B</span>
+        <span data-parameters="50">50B</span>
+        <span data-parameters="{{ include.max_parameters }}">{{ include.max_parameters }}B</span>
+      </div>
+    </div>
+    <p class="rh-hle-axis-label" aria-hidden="true">Parameters · log scale</p>
+  </div>
+  <p class="rh-note rh-chart-note">The dashed line marks the Pareto frontier for the models shown.</p>
+</figure>

@@ -1,0 +1,9 @@
+<ul class="rh-talk-list">
+  {% for talk in site.talks reversed %}
+    {% assign destination = talk.resource_url | default: talk.link | default: talk.url %}
+    <li>
+      <a href="{{ destination | relative_url | escape }}">{{ talk.title | escape }}</a>
+      <span class="rh-talk-type">{{ talk.type | escape }}</span>
+    </li>
+  {% endfor %}
+</ul>

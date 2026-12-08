@@ -1,0 +1,15 @@
+{% assign curve = include.run %}
+{% assign start_error = include.errors.first %}
+{% assign end_error = include.errors[include.end_index] %}
+<figure class="rh-training rh-training-{{ curve.id }}" data-training-chart data-start-error="{{ start_error }}" data-end-error="{{ end_error }}">
+  <figcaption id="rh-caption-{{ curve.id }}">
+    <strong>{{ curve.label }}</strong>
+  </figcaption>
+  <canvas role="img" aria-labelledby="rh-caption-{{ curve.id }} rh-validation-caption" aria-describedby="rh-scores-{{ curve.id }} rh-training-duration-{{ curve.id }} rh-uncertainty-{{ curve.id }}" hidden></canvas>
+  <div class="rh-training-controls">
+    <span id="rh-scores-{{ curve.id }}">{{ curve.points.first | last }}% → {{ curve.points.last | last }}%</span>
+    <span id="rh-training-duration-{{ curve.id }}">{{ curve.runtime }}</span>
+    <span class="rh-metric-readable" id="rh-uncertainty-{{ curve.id }}">Bootstrap standard deviation in percentage points is {{ start_error }} at the start and {{ end_error }} at the end.</span>
+  </div>
+  <script type="application/json">{{ curve | jsonify }}</script>
+</figure>

@@ -1,8 +1,8 @@
 main:
   - title: "Publications"
-    url: /publications/
+    url: "https://scholar.google.com/citations?user=4nDrH1cAAAAJ&hl=en"
   - title: "Talks"
-    url: /talks/
+    url: /#talks
 
   - title: "Blog"
     url: /blog/

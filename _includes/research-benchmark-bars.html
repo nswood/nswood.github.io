@@ -1,0 +1,31 @@
+<figure class="rh-benchmarks" data-score-bars="{{ include.maximum }}">
+  <figcaption>
+    <strong>{{ include.title }}</strong>
+  </figcaption>
+  <div class="rh-bar-chart">
+    <div class="rh-bar-axis" aria-hidden="true">
+      <span>{{ include.maximum }}%</span>
+      <span>{{ include.maximum | divided_by: 2 }}</span>
+      <span>0</span>
+    </div>
+    {% for result in include.results %}
+      {% assign highest_score = result.values | sort | last %}
+      <div class="rh-bar-group" role="group" aria-label="{{ result.name | escape }}" data-base-score="{{ result.values.first }}">
+        <div class="rh-bar-columns">
+          {% for series in include.series %}
+            {% assign score = result.values[forloop.index0] %}
+            {% assign error = result.errors[forloop.index0] %}
+            <div class="rh-bar-column" style="--score-height: {{ score | times: 100.0 | divided_by: include.maximum }}%; --error-fraction: {{ error | times: 1.0 | divided_by: include.maximum }};" data-score="{{ score }}">
+              <span class="rh-metric-readable">{{ series.name }} {{ score }}%, bootstrap standard deviation {{ error }} percentage points{% if score == highest_score %}, highest mean@5 in this evaluation{% endif %}</span>
+              <div class="rh-bar-fill rh-bar-{{ series.kind }}{% if score == highest_score %} rh-bar-leader{% endif %}" aria-hidden="true">
+                <span class="rh-bar-error"></span>
+                <span class="rh-bar-value">{{ score }}</span>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+        <span class="rh-bar-name" aria-hidden="true">{{ result.name }}</span>
+      </div>
+    {% endfor %}
+  </div>
+</figure>
