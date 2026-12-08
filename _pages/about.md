@@ -46,7 +46,7 @@ redirect_from:
 
 <section class="rh-job-search" id="job-search" aria-labelledby="rh-job-search-title">
   <h2 id="rh-job-search-title">Job search</h2>
-  <p>I’m looking for full-time roles in SF or NYC and can start anytime in 2027. I’m especially excited about work on data, RL environments, and post-training for science and R&amp;D, and I’m open to roles in other domains. <a href="mailto:{{ site.author.email }}">Email me</a>.</p>
+  <p>I’m looking for full-time research or MTS roles in SF or NYC focused on data, RL environments, and post-training, especially for science and R&amp;D. I’m open to other domains and can start anytime in 2027. <a href="mailto:{{ site.author.email }}">Email me</a>.</p>
 </section>
 
 <section class="rh-work" aria-labelledby="rh-open-work">
