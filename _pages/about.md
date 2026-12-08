@@ -1,7 +1,7 @@
 ---
 layout: home
 permalink: /
-title: ""
+title: "Thinking about data for scientific reasoning"
 description: I build datasets and RL environments for science and R&D, post-train specialized models, and study RSI & self-play for science.
 author_profile: false
 redirect_from:
@@ -11,7 +11,7 @@ redirect_from:
 
 {% assign research = site.data.home_research %}
 <header class="rh-intro">
-  <h1>Thinking about data for scientific reasoning</h1>
+  <h1>{{ page.title | escape }}</h1>
   <img class="rh-intro-portrait" src="{{ site.author.avatar | prepend: '/images/' | relative_url }}" alt="Portrait of Nate S. Woodward" width="512" height="512">
   <p>{{ page.description | escape }}</p>
   <dl class="rh-bio">
