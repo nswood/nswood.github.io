@@ -151,7 +151,7 @@ social:
 analytics:
   provider               :  "goatcounter" # "false" disables analytics
   goatcounter:
-    code                 :  "" # Account subdomain from https://<code>.goatcounter.com
+    code                 :  "nswood" # Account subdomain from https://<code>.goatcounter.com
   google:
     tracking_id          :
 
