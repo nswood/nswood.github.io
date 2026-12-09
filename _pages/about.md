@@ -3,6 +3,7 @@ layout: home
 permalink: /
 title: "Thinking about data for scientific reasoning"
 browser_title: "Nate Woodward"
+job_search_email: "nathanielw01@gmail.com"
 description: I build datasets and RL environments for science and R&D, post-train specialized models, and study RSI & self-play for science.
 author_profile: false
 redirect_from:
@@ -50,7 +51,7 @@ redirect_from:
 
 <section class="rh-job-search" id="job-search" aria-labelledby="rh-job-search-title">
   <h2 id="rh-job-search-title">Job search</h2>
-  <p>I’m looking for full-time research or MTS roles in SF or NYC focused on data, RL environments, and post-training, especially for science and R&amp;D. I can start anytime in 2027. <a href="mailto:{{ site.author.email }}">Email me</a>.</p>
+  <p>I’m looking for full-time research or MTS roles in SF or NYC focused on data, RL environments, and post-training, especially for science and R&amp;D. I can start anytime in 2027. <a href="mailto:{{ page.job_search_email | escape }}">Email me</a>.</p>
 </section>
 
 <section class="rh-work" aria-labelledby="rh-open-work">
