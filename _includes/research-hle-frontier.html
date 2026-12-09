@@ -12,7 +12,9 @@
           <span style="--hle-y: {{ tick | times: 100.0 | divided_by: axis_max }}%" data-tick="{{ tick }}{% if forloop.last %}%{% endif %}"></span>
         {% endfor %}
       </div>
-      <div class="rh-hle-frontier" aria-hidden="true" hidden></div>
+      <svg class="rh-hle-frontier" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" hidden>
+        <path vector-effect="non-scaling-stroke"></path>
+      </svg>
       <ul class="rh-hle-points">
         <li class="rh-hle-point rh-hle-base" data-parameters="{{ include.base_model.parameters }}" data-accuracy="{{ include.baseline }}" style="--hle-y: {{ include.baseline | times: 100.0 | divided_by: axis_max }}%;" title="{{ include.base_model.name | escape }} (base) · {{ include.baseline }}%">
           <span class="rh-hle-label">{{ include.base_model.name | escape }} <span class="rh-hle-base-tag">(base)</span> <span class="rh-hle-value">{{ include.baseline }}%</span></span>

@@ -2,6 +2,10 @@
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const numberFormat = new Intl.NumberFormat('en-US');
 
+  function easeInOut(progress) {
+    return progress * progress * (3 - 2 * progress);
+  }
+
   async function readHubData(url) {
     const request = new AbortController();
     const timeout = setTimeout(() => request.abort(), 5000);
@@ -253,7 +257,7 @@
         // Keep the final score label for the same frame as the curve endpoints.
         const tenths = Math.round(change * 10);
         const displayScore = progress === 1 ? final : base + Math.trunc(tenths * progress) / 10;
-        column.style.setProperty('--score-height', `${score / maximum * 100}%`);
+        column.style.setProperty('--score-fraction', score / maximum);
         const text = displayScore.toFixed(1);
         if (label.textContent !== text) label.textContent = text;
       }
@@ -287,7 +291,7 @@
       const start = performance.now();
       function advance(now) {
         const progress = Math.min(Math.max((now - start) / duration, 0), 1);
-        draw(progress);
+        draw(easeInOut(progress));
         if (progress < 1) frame = requestAnimationFrame(advance);
       }
       frame = requestAnimationFrame(advance);
@@ -329,7 +333,7 @@
     function draw(progress) {
       for (const { fill, label, base, final } of bars) {
         const score = base + (final - base) * progress;
-        fill.style.width = `${score}%`;
+        fill.style.setProperty('--score', `${score}%`);
         const text = `${score.toFixed(1)}%`;
         if (label.textContent !== text) label.textContent = text;
       }
@@ -347,8 +351,7 @@
       const start = performance.now();
       function advance(now) {
         const progress = Math.min(Math.max((now - start) / duration, 0), 1);
-        const eased = progress * progress * (3 - 2 * progress);
-        draw(eased);
+        draw(easeInOut(progress));
         if (progress < 1) frame = requestAnimationFrame(advance);
       }
       frame = requestAnimationFrame(advance);
@@ -374,25 +377,24 @@
     const span = Math.log10(limit) - start;
     const maximum = Number(chart.dataset.hleChart);
     const x = size => (Math.log10(size) - start) / span * 100;
-    const y = accuracy => accuracy / maximum * 100;
+    const y = accuracy => 100 - accuracy / maximum * 100;
     for (const element of chart.querySelectorAll('[data-parameters]')) {
       element.style.setProperty('--hle-x', `${x(Number(element.dataset.parameters))}%`);
     }
 
-    const models = [...chart.querySelectorAll('.rh-hle-point:not(.rh-hle-base)')].map(element => {
-      const size = Number(element.dataset.parameters);
-      const segment = document.createElement('span');
-      segment.style.left = `${x(size)}%`;
-      return { element, segment, size, accuracy: Number(element.dataset.accuracy) };
-    });
+    const models = [...chart.querySelectorAll('.rh-hle-point:not(.rh-hle-base)')].map(element => ({
+      element,
+      size: Number(element.dataset.parameters),
+      accuracy: Number(element.dataset.accuracy)
+    }));
     const quark = models.find(model => model.element.classList.contains('rh-hle-featured'));
     const label = quark?.element.querySelector('[data-hle-score]');
     const basePoint = chart.querySelector('.rh-hle-base');
     const base = Number(basePoint.dataset.accuracy);
     const final = quark?.accuracy;
     const line = chart.querySelector('.rh-hle-frontier');
-    line.replaceChildren(...models.map(model => model.segment));
-    line.hidden = models.length === 0;
+    const path = line.querySelector('path');
+    line.toggleAttribute('hidden', models.length === 0);
     chart.dataset.hleReady = '';
     // Leave a pixel between the 22px logo and the 6px base dot before revealing the base.
     const baseRevealGap = 15 / chart.querySelector('.rh-hle-plot').clientHeight * maximum;
@@ -400,7 +402,7 @@
     return progress => {
       if (quark) {
         quark.accuracy = base + (final - base) * progress;
-        quark.element.style.setProperty('--hle-y', `${y(quark.accuracy)}%`);
+        quark.element.style.setProperty('--hle-fraction', quark.accuracy / maximum);
         basePoint.toggleAttribute('hidden', progress < 1 && Math.abs(quark.accuracy - base) < baseRevealGap);
         const text = `${quark.accuracy.toFixed(1)}%`;
         if (label.textContent !== text) label.textContent = text;
@@ -408,22 +410,20 @@
 
       // Quark joins the frontier only once it beats the smaller models.
       models.sort((a, b) => a.size - b.size || b.accuracy - a.accuracy);
-      const frontier = [];
+      let previous;
+      let commands = '';
       for (const model of models) {
-        const previous = frontier[frontier.length - 1];
         const efficient = !previous || (model.size > previous.size && model.accuracy > previous.accuracy);
         model.element.classList.toggle('rh-hle-efficient', efficient);
         model.element.classList.toggle('rh-hle-frontier-start', efficient && !previous);
-        model.segment.toggleAttribute('hidden', !efficient);
-        if (efficient) frontier.push(model);
+        if (!efficient) continue;
+
+        const left = x(model.size);
+        const top = y(model.accuracy);
+        commands += previous ? ` H${left} V${top}` : `M${left} ${top}`;
+        previous = model;
       }
-      for (const [index, model] of frontier.entries()) {
-        const next = frontier[index + 1];
-        model.segment.style.bottom = `${y(model.accuracy)}%`;
-        model.segment.style.width = `${x(next?.size ?? limit) - x(model.size)}%`;
-        model.segment.style.height = `${y((next ?? model).accuracy - model.accuracy)}%`;
-        model.segment.style.borderRightWidth = next ? '' : '0';
-      }
+      if (previous) path.setAttribute('d', `${commands} H100`);
     };
   }
 
