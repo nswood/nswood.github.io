@@ -17,7 +17,7 @@
   {% assign canonical_url = page.url | prepend: seo_url | replace: "/index.html", "/" %}
 {% endif %}
 
-<title>{{ seo_title | escape_once }}{% if paginator %}{% unless paginator.page == 1 %} {{ site.title_separator }} {{ site.data.ui-text[site.locale].page | default: "Page" }} {{ paginator.page }}{% endunless %}{% endif %}</title>
+<title>{{ page.browser_title | default: seo_title | escape_once }}{% if paginator %}{% unless paginator.page == 1 %} {{ site.title_separator }} {{ site.data.ui-text[site.locale].page | default: "Page" }} {{ paginator.page }}{% endunless %}{% endif %}</title>
 
 {% assign seo_description = page.description | default: page.excerpt | default: site.og_description | default: site.description %}
 {% if seo_description %}

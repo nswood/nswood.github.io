@@ -2,6 +2,7 @@
 layout: home
 permalink: /
 title: "Thinking about data for scientific reasoning"
+browser_title: "Nate Woodward"
 description: I build datasets and RL environments for science and R&D, post-train specialized models, and study RSI & self-play for science.
 author_profile: false
 redirect_from:
