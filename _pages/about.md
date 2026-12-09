@@ -11,7 +11,10 @@ redirect_from:
 
 {% assign research = site.data.home_research %}
 <header class="rh-intro">
-  <h1>{{ page.title | escape }}</h1>
+  <div class="rh-intro-heading">
+    <p class="rh-intro-greeting">Hey, I’m Nate.</p>
+    <h1>I’m thinking about data for scientific reasoning</h1>
+  </div>
   <img class="rh-intro-portrait" src="{{ site.author.avatar | prepend: '/images/' | relative_url }}" alt="Portrait of Nate S. Woodward" width="512" height="512">
   <p>{{ page.description | escape }}</p>
   <dl class="rh-bio">
