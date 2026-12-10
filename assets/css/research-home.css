@@ -91,7 +91,7 @@
 }
 .rh-job-search p { margin: 0; }
 .rh-job-search h2 { margin: 0 0 5px; color: var(--rh-ink); font: 600 var(--rh-size-label)/1.4 var(--rh-mono); }
-.rh-work h2, .rh-talks h2 { margin: 0 0 12px; font: 600 var(--rh-size-title)/1.25 var(--rh-serif); letter-spacing: -0.015em; }
+.rh-work h2, .rh-publications h2, .rh-talks h2 { margin: 0 0 12px; font: 600 var(--rh-size-title)/1.25 var(--rh-serif); letter-spacing: -0.015em; }
 .rh-entry { padding: 17px 0 20px; border-top: 1px solid var(--rh-rule); }
 .rh-entry h3 { margin: 0; font: 400 var(--rh-size-title)/1.25 var(--rh-serif); letter-spacing: -0.015em; }
 .rh-entry-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
@@ -417,11 +417,11 @@
   }
 }
 
-.rh-talks { margin: 20px 0 24px; scroll-margin-top: 22px; }
-.rh-work + .rh-talks { margin-top: 32px; }
+.rh-publications, .rh-talks { margin: 32px 0 24px; scroll-margin-top: 22px; }
+.rh-publications-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .rh-talks h1 { margin: 0 0 16px; font: 400 var(--rh-size-display)/1.1 var(--rh-serif); }
-.rh-talk-list { margin: 0; padding: 0; list-style: none; }
-.rh-talk-list li {
+.rh-paper-list, .rh-talk-list { margin: 0; padding: 0; list-style: none; }
+.rh-paper-list > li, .rh-talk-list > li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
@@ -429,8 +429,10 @@
   padding: 8px 0;
   border-top: 1px solid var(--rh-rule);
 }
-.rh-talk-list a { justify-self: start; }
-.rh-talk-type { color: var(--rh-muted); font: var(--rh-size-label)/1.5 var(--rh-mono); }
+.rh-paper-list > li { grid-template-columns: minmax(0, 1fr) minmax(0, 40%); }
+.rh-paper-list > li > a, .rh-talk-list a { justify-self: start; }
+.rh-publications-heading > a, .rh-paper-venues, .rh-talk-type { color: var(--rh-muted); font: var(--rh-size-label)/1.5 var(--rh-mono); }
+.rh-paper-venues { display: grid; gap: 2px; }
 
 .rh-blog-theme {
   --rh-paper: #f7f4e9;
@@ -491,6 +493,7 @@
   .rh-training-sft { --rh-training-axis-width: inherit; }
   .rh-quark-downloads small { text-align: left; }
   .rh-score-row { grid-template-columns: minmax(0, 1fr); }
+  .rh-paper-list > li { grid-template-columns: minmax(0, 1fr); gap: 3px; }
   .rh-hle-chart { font-size: var(--rh-size-compact-label); }
   .rh-hle-chart[data-hle-ready] .rh-hle-frontier-start .rh-hle-label {
     max-width: 11ch;

@@ -158,7 +158,15 @@ redirect_from:
     {% assign hle_result = research.quark.results | where: 'id', 'hle' | first %}
     {% include research-hle-frontier.html models=research.quark.frontier model_card=research.quark.url max_parameters=research.quark.frontier_max_parameters base_model=research.quark.series.first baseline=hle_result.values.first %}
   </article>
-  <p class="rh-work-note">See my <a href="{{ site.author.googlescholar | escape }}">publications</a> for a complete list of my work.</p>
+  <p class="rh-work-note">See my <a href="#publications">publications</a> for more of my research.</p>
+</section>
+
+<section class="rh-publications" id="publications" aria-labelledby="rh-publications-title">
+  <div class="rh-publications-heading">
+    <h2 id="rh-publications-title">Publications</h2>
+    <a href="{{ site.author.googlescholar | escape }}">Google Scholar</a>
+  </div>
+  {% include publication-links.html %}
 </section>
 
 <section class="rh-talks" id="talks" aria-labelledby="rh-talks-title">

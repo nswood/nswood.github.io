@@ -1,0 +1,22 @@
+{% assign publications = site.publications | sort: 'date' | reverse %}
+<ul class="rh-paper-list">
+  {% for paper in publications %}
+    {% if paper.version_of %}{% continue %}{% endif %}
+    {% assign destination = paper.link | default: paper.paperurl | default: paper.url %}
+    {% assign note = paper.venue_note | default: paper.status %}
+    <li>
+      <a href="{{ destination | relative_url | escape }}">{{ paper.title | escape }}</a>
+      <div class="rh-paper-venues">
+        <span>{{ paper.venue_short | default: paper.venue | escape }} {{ paper.date | date: "%Y" }}{% if note %} · {{ note | escape }}{% endif %}</span>
+        {% for venue in paper.additional_venues %}
+          <span><a href="{{ venue.url | escape }}">{{ venue.name | escape }}</a> · {{ venue.note | escape }}</span>
+        {% endfor %}
+        {% assign versions = publications | where: 'version_of', paper.url %}
+        {% for version in versions %}
+          {% assign version_link = version.link | default: version.paperurl | default: version.url %}
+          <span><a href="{{ version_link | relative_url | escape }}">{{ version.venue | escape }} {{ version.status | downcase | escape }}</a></span>
+        {% endfor %}
+      </div>
+    </li>
+  {% endfor %}
+</ul>
