@@ -204,6 +204,7 @@
 .rh-benchmark-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px; }
 .rh-benchmarks { margin-top: 0; }
 .rh-chart-note { margin-top: 9px; font: var(--rh-size-label)/1.4 var(--rh-mono); }
+.rh-graphic-end { display: block; width: 1px; height: 1px; margin-top: -1px; pointer-events: none; }
 .rh-chart-legend {
   display: flex;
   flex-wrap: wrap;

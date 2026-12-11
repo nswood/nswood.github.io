@@ -6,6 +6,29 @@
     return progress * progress * (3 - 2 * progress);
   }
 
+  function playAtGraphicBottom(graphic, play) {
+    if (prefersReducedMotion.matches) return;
+
+    // Observe the bottom edge even when the graphic is taller than the viewport.
+    const edge = document.createElement('span');
+    edge.className = 'rh-graphic-end';
+    edge.setAttribute('aria-hidden', 'true');
+    graphic.after(edge);
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.intersectionRatio < 1) return;
+      stop();
+      if (!prefersReducedMotion.matches) play();
+    }, { threshold: 1 });
+
+    function stop() {
+      observer.disconnect();
+      edge.remove();
+    }
+
+    observer.observe(edge);
+    return stop;
+  }
+
   async function readHubData(url) {
     const request = new AbortController();
     const timeout = setTimeout(() => request.abort(), 5000);
@@ -83,20 +106,14 @@
       };
     });
 
-    if (!prefersReducedMotion.matches) {
-      const threshold = 0.35;
-      const observer = new IntersectionObserver(([entry]) => {
-        if (entry.intersectionRatio < threshold || prefersReducedMotion.matches) return;
-        observer.disconnect();
-        const start = performance.now();
-        counters.forEach((counter, index) => {
-          const revealAt = start + index * 375;
-          animateMetricText(counter.number, revealAt);
-          animateMetricText(counter.label, revealAt);
-        });
-      }, { threshold });
-      observer.observe(metrics);
-    }
+    playAtGraphicBottom(metrics, () => {
+      const start = performance.now();
+      counters.forEach((counter, index) => {
+        const revealAt = start + index * 375;
+        animateMetricText(counter.number, revealAt);
+        animateMetricText(counter.label, revealAt);
+      });
+    });
 
     try {
       const downloads = await readHubData(container.dataset.datasetApi);
@@ -281,7 +298,7 @@
     }
 
     function play() {
-      enterView.disconnect();
+      stopAutoplay?.();
       cancelAnimationFrame(frame);
       if (prefersReducedMotion.matches) {
         draw(1);
@@ -297,11 +314,7 @@
       frame = requestAnimationFrame(advance);
     }
 
-    const threshold = 0.92;
-    const enterView = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.intersectionRatio >= threshold)) play();
-    }, { threshold, rootMargin: '0px 0px -32px 0px' });
-
+    const stopAutoplay = playAtGraphicBottom(container.querySelector('.rh-benchmark-grid'), play);
     replay.hidden = prefersReducedMotion.matches;
     replay.addEventListener('click', play);
     prefersReducedMotion.addEventListener('change', event => {
@@ -310,13 +323,13 @@
     });
 
     draw(prefersReducedMotion.matches ? 1 : 0);
-    if (!prefersReducedMotion.matches) enterView.observe(trainingPanels[0] ?? container);
   }
 
   function connectQuarkBenchmarks(container) {
     const plot = container.querySelector('.rh-score-plot');
     const replay = container.querySelector('[data-replay-bars]');
-    const drawFrontier = hleFrontier(container.querySelector('[data-hle-chart]'));
+    const frontier = container.querySelector('[data-hle-chart]');
+    const drawFrontier = hleFrontier(frontier);
     const bars = [...plot.querySelectorAll('.rh-score-series.rh-score-primary')].map(series => {
       const fill = series.querySelector('.rh-score-fill');
       return {
@@ -326,7 +339,6 @@
         final: parseFloat(fill.style.getPropertyValue('--score'))
       };
     });
-    const threshold = 0.55;
     const duration = 3600;
     let frame = 0;
 
@@ -341,7 +353,7 @@
     }
 
     function play() {
-      observer.disconnect();
+      stopAutoplay?.();
       cancelAnimationFrame(frame);
       if (prefersReducedMotion.matches) {
         draw(1);
@@ -357,12 +369,8 @@
       frame = requestAnimationFrame(advance);
     }
 
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.intersectionRatio >= threshold)) play();
-    }, { threshold });
-
+    const stopAutoplay = playAtGraphicBottom(frontier, play);
     draw(prefersReducedMotion.matches ? 1 : 0);
-    if (!prefersReducedMotion.matches) observer.observe(plot);
     replay.hidden = prefersReducedMotion.matches;
     replay.addEventListener('click', play);
     prefersReducedMotion.addEventListener('change', event => {
