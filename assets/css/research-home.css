@@ -81,6 +81,11 @@
 .rh-bio li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; }
 .rh-bio li + li { margin-top: 2px; }
 .rh-bio-date { font: var(--rh-size-label)/1.5 var(--rh-mono); white-space: nowrap; }
+.rh-bio .rh-profiles-label { align-self: center; padding-top: 0; }
+.rh-profiles { display: flex; flex-wrap: wrap; gap: 6px; }
+.rh-profiles a { display: grid; place-items: center; width: 36px; height: 36px; }
+.rh-profiles a:first-child { margin-inline-start: -7px; }
+.rh-profiles a:hover img { transform: scale(1.1); }
 
 .rh-job-search {
   margin-bottom: 28px;
@@ -101,7 +106,7 @@
 .rh-hub-link { display: inline-flex; align-items: center; gap: 9px; }
 .rh-hub-link img, .rh-dataset-code img { display: block; }
 .rh-dataset-code { display: grid; place-items: center; width: 26px; height: 26px; }
-.rh-entry-copy p { margin: 3px 0 5px; }
+.rh-entry-copy > p { margin: 3px 0 5px; }
 .rh-work-note { margin: 0; color: var(--rh-muted); }
 .rh-links {
   display: flex;
@@ -294,10 +299,14 @@
 }
 .rh-bar-name { display: block; margin-top: 4px; }
 
-.rh-quark-heading { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 4px 14px; }
-.rh-quark-downloads { color: var(--rh-muted); font: var(--rh-size-label)/1.4 var(--rh-mono); }
-.rh-quark-downloads strong { color: var(--rh-ink); font-size: var(--rh-size-body); }
-.rh-quark-downloads small { display: block; text-align: right; font: inherit; }
+.rh-quark-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px;
+  align-items: center;
+  column-gap: 24px;
+}
+.rh-quark-summary .rh-entry-heading { grid-column: 1 / -1; }
+.rh-quark-summary .rh-metrics { grid-template-columns: auto; margin: 0; }
 .rh-quark-comparison { margin-top: 17px; }
 .rh-chart-actions { display: inline-flex; gap: 12px; align-items: baseline; }
 .rh-score-plot { display: grid; gap: 9px; }
@@ -492,7 +501,7 @@
   .rh-training-grid { grid-template-columns: minmax(0, 1fr); row-gap: 16px; }
   .rh-training { display: block; grid-row: auto; }
   .rh-training-sft { --rh-training-axis-width: inherit; }
-  .rh-quark-downloads small { text-align: left; }
+  .rh-quark-summary { grid-template-columns: minmax(0, 1fr) 76px; column-gap: 16px; }
   .rh-score-row { grid-template-columns: minmax(0, 1fr); }
   .rh-paper-list > li { grid-template-columns: minmax(0, 1fr); gap: 3px; }
   .rh-hle-chart { font-size: var(--rh-size-compact-label); }

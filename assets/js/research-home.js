@@ -45,6 +45,17 @@
     return Number.isSafeInteger(value) && value >= 0;
   }
 
+  async function readDownloadCounts(container) {
+    const data = await readHubData(container.dataset.downloadsApi);
+    if (!container.dataset.modelIds) return data;
+
+    // Keep the dated total if the Hub omits either release.
+    const ids = JSON.parse(container.dataset.modelIds);
+    const counts = ids.map(id => data.find(model => model.id === id)?.downloads);
+    if (!counts.every(isDownloadCount)) return null;
+    return { downloads: counts.reduce((sum, count) => sum + count, 0) };
+  }
+
   function prepareMetricText(element) {
     const value = element.textContent.trim();
     const visual = document.createElement('span');
@@ -95,7 +106,7 @@
     requestAnimationFrame(advance);
   }
 
-  async function connectDatasetMetrics(container) {
+  async function connectMetrics(container) {
     const metrics = container.querySelector('.rh-metrics');
     const counters = [...metrics.children].map(group => {
       const number = group.querySelector('dd');
@@ -116,9 +127,10 @@
     });
 
     try {
-      const downloads = await readHubData(container.dataset.datasetApi);
+      const counts = await readDownloadCounts(container);
+      if (!counts) return;
       const liveCounters = counters.filter(counter => counter.downloadKey);
-      const values = liveCounters.map(counter => downloads[counter.downloadKey]);
+      const values = liveCounters.map(counter => counts[counter.downloadKey]);
       if (!values.every(isDownloadCount)) return;
 
       liveCounters.forEach((counter, index) => {
@@ -130,22 +142,6 @@
       container.querySelector('[data-download-note]').hidden = true;
     } catch {
       // Keep the dated snapshot when the live request is unavailable.
-    }
-  }
-
-  async function connectModelDownloads(container) {
-    try {
-      const ids = JSON.parse(container.dataset.modelIds);
-      const models = await readHubData(container.dataset.modelDownloads);
-      const counts = ids.map(id => models.find(model => model.id === id)?.downloads);
-      if (!counts.every(isDownloadCount)) return;
-
-      const total = counts.reduce((sum, count) => sum + count, 0);
-      if (!isDownloadCount(total)) return;
-      container.querySelector('[data-model-total]').textContent = numberFormat.format(total);
-      container.querySelector('[data-model-download-note]').hidden = true;
-    } catch {
-      // Keep the dated total if either model count is unavailable.
     }
   }
 
@@ -435,10 +431,7 @@
     };
   }
 
-  const dataset = document.querySelector('[data-dataset-api]');
-  if (dataset) connectDatasetMetrics(dataset);
-  const modelDownloads = document.querySelector('[data-model-downloads]');
-  if (modelDownloads) connectModelDownloads(modelDownloads);
+  document.querySelectorAll('[data-downloads-api]').forEach(connectMetrics);
   const qftCharts = document.querySelector('[data-qft-charts]');
   if (qftCharts) connectQftCharts(qftCharts);
   const quarkBenchmarks = document.querySelector('[data-quark-benchmarks]');

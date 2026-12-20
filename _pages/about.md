@@ -46,6 +46,21 @@ redirect_from:
         </li>
       </ul>
     </dd>
+    <dt class="rh-profiles-label">Profiles</dt>
+    <dd class="rh-profiles">
+      <a href="https://www.linkedin.com/in/{{ site.author.linkedin }}/" title="LinkedIn">
+        <img src="{{ '/images/linkedin.svg' | relative_url }}" alt="LinkedIn" width="22" height="22">
+      </a>
+      <a href="{{ site.author.googlescholar | escape }}" title="Google Scholar">
+        <img src="{{ '/images/google-scholar.svg' | relative_url }}" alt="Google Scholar" width="26" height="26">
+      </a>
+      <a href="https://huggingface.co/{{ site.author.huggingface }}" title="Hugging Face">
+        <img src="{{ '/images/hugging-face.svg' | relative_url }}" alt="Hugging Face" width="30" height="30">
+      </a>
+      <a href="https://github.com/{{ site.author.github }}" title="GitHub">
+        <img src="{{ '/images/github.svg' | relative_url }}" alt="GitHub" width="24" height="24">
+      </a>
+    </dd>
   </dl>
 </header>
 
@@ -55,7 +70,7 @@ redirect_from:
 </section>
 
 <section class="rh-work" aria-labelledby="rh-open-work">
-  <h2 id="rh-open-work">Selected open work</h2>
+  <h2 id="rh-open-work">Research portfolio</h2>
 
   <article class="rh-entry" aria-labelledby="rh-data-title">
     <div class="rh-entry-copy">
@@ -72,7 +87,7 @@ redirect_from:
       </div>
       <p>A verifiable dataset for post-training and evaluating language models on quantum field theory (QFT).</p>
     </div>
-    <div class="rh-downloads" data-dataset-api="{{ research.dataset.api | escape }}">
+    <div class="rh-downloads" data-downloads-api="{{ research.dataset.api | escape }}">
       <dl class="rh-metrics">
         <div>
           <dt>30-day downloads</dt>
@@ -127,23 +142,26 @@ redirect_from:
   </article>
 
   <article class="rh-entry" id="quark" aria-labelledby="rh-quark-title" data-quark-benchmarks>
-    <div class="rh-entry-copy">
-      <div class="rh-quark-heading">
-        <div class="rh-entry-heading">
-          <h3 id="rh-quark-title">
-            <a class="rh-hub-link" href="{{ research.quark.collection }}">
-              <img src="{{ '/images/firstprinciples-logo.webp' | relative_url }}" alt="FirstPrinciples" width="24" height="24">
-              Quark <img src="{{ '/images/hugging-face.svg' | relative_url }}" alt="collection on Hugging Face" width="20" height="20">
-            </a>
-          </h3>
-          <time class="rh-release-date" datetime="{{ research.quark.release_date | date: '%Y-%m' }}">{{ research.quark.release_date | date: '%b %Y' }}</time>
-        </div>
-        <div class="rh-quark-downloads" data-model-downloads="{{ research.quark.downloads_api | escape }}" data-model-ids="{{ research.quark.model_ids | jsonify | escape }}">
-          <strong data-model-total>{{ research.quark.downloads }}</strong> 30-day downloads <span>(bf16 + Q8_0)</span>
-          <small data-model-download-note>As of {{ research.quark.snapshot_date | date: "%b %-d, %Y" }}</small>
-        </div>
+    <div class="rh-entry-copy rh-quark-summary">
+      <div class="rh-entry-heading">
+        <h3 id="rh-quark-title">
+          <a class="rh-hub-link" href="{{ research.quark.collection }}">
+            <img src="{{ '/images/firstprinciples-logo.webp' | relative_url }}" alt="FirstPrinciples" width="24" height="24">
+            Quark <img src="{{ '/images/hugging-face.svg' | relative_url }}" alt="collection on Hugging Face" width="20" height="20">
+          </a>
+        </h3>
+        <time class="rh-release-date" datetime="{{ research.quark.release_date | date: '%Y-%m' }}">{{ research.quark.release_date | date: '%b %Y' }}</time>
       </div>
       <p>I wrote Quark’s post-training plan, and our team fine-tuned the model on about 200,000 verified solutions across science, math, and coding.</p>
+      <div class="rh-downloads" data-downloads-api="{{ research.quark.downloads_api | escape }}" data-model-ids="{{ research.quark.model_ids | jsonify | escape }}">
+        <dl class="rh-metrics">
+          <div>
+            <dt>30-day downloads</dt>
+            <dd data-downloads="downloads">{{ research.quark.downloads }}</dd>
+          </div>
+        </dl>
+        <p class="rh-note" data-download-note>Downloads as of {{ research.quark.snapshot_date | date: "%b %-d, %Y" }}.</p>
+      </div>
     </div>
     <figure class="rh-quark-comparison">
       <figcaption>
@@ -167,6 +185,23 @@ redirect_from:
     <a href="{{ site.author.googlescholar | escape }}">Google Scholar</a>
   </div>
   {% include publication-links.html %}
+</section>
+
+<section class="rh-publications" id="open-data" aria-labelledby="rh-open-data-title">
+  <div class="rh-publications-heading">
+    <h2 id="rh-open-data-title">Open data</h2>
+    <a href="https://huggingface.co/{{ site.author.huggingface }}">Hugging Face</a>
+  </div>
+  <ul class="rh-paper-list">
+    <li>
+      <a href="https://huggingface.co/datasets/{{ site.author.huggingface }}/arxiv-data-seeds">arXiv Problem Seeds and Worked Examples</a>
+      <span class="rh-paper-venues">9,738 seeds from 606 papers</span>
+    </li>
+    <li>
+      <a href="{{ research.dataset.url }}">VerifiableQFT</a>
+      <span class="rh-paper-venues">{{ research.dataset.problems }} quantum field theory problems</span>
+    </li>
+  </ul>
 </section>
 
 <section class="rh-talks" id="talks" aria-labelledby="rh-talks-title">

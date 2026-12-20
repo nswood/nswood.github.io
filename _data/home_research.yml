@@ -49,8 +49,8 @@ quark:
   release_date: '2026-11-06' # FirstPrinciples public launch announcement.
   downloads_api: https://huggingface.co/api/models?author=FirstPrinciplesLabs&search=quark&expand%5B%5D=downloads
   model_ids: [FirstPrinciplesLabs/quark, FirstPrinciplesLabs/quark_quantized_weight_only-Q8_0]
-  downloads: '4,511'
-  snapshot_date: '2026-12-07'
+  downloads: '5,393'
+  snapshot_date: '2026-12-20'
   series:
     - {name: Qwen3.5-9B, kind: base, icon: qwen-logo.svg, parameters: 9}
     - {name: Quark (bf16), kind: primary, icon: firstprinciples-logo.webp}
