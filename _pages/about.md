@@ -64,10 +64,21 @@ redirect_from:
   </dl>
 </header>
 
-<section class="rh-job-search" id="job-search" aria-labelledby="rh-job-search-title">
-  <h2 id="rh-job-search-title">Job search</h2>
-  <p>I’m looking for full-time research or MTS roles in SF or NYC focused on data, RL environments, and post-training, especially for science and R&amp;D. I can start anytime in 2027. <a href="mailto:{{ page.job_search_email | escape }}">Email me</a>.</p>
-</section>
+<div class="rh-notices">
+  <section class="rh-job-search" id="job-search" aria-labelledby="rh-job-search-title">
+    <h2 id="rh-job-search-title">Job search</h2>
+    <p>I’m looking for full-time research or MTS roles in SF or NYC focused on data, RL environments, and post-training, especially for science and R&amp;D. I can start anytime in 2027. <a href="mailto:{{ page.job_search_email | escape }}">Email me</a>.</p>
+  </section>
+
+  {% assign featured_post = site.posts | where: "slug", "rl-environments-for-robot-control" | first %}
+  {% if featured_post %}
+  <a class="rh-post-banner" href="{{ featured_post.url | relative_url }}">
+    <span class="rh-post-label">Read my new blog post</span>
+    <span class="rh-post-title">{{ featured_post.title | escape }}</span>
+    <span class="rh-post-arrow" aria-hidden="true">→</span>
+  </a>
+  {% endif %}
+</div>
 
 <section class="rh-work" aria-labelledby="rh-open-work">
   <h2 id="rh-open-work">Research portfolio</h2>
