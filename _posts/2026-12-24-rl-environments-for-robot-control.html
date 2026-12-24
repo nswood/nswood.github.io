@@ -1,0 +1,945 @@
+---
+title: "Building RL environments for R&D—a case study in robot control"
+date: 2026-12-24
+excerpt: "I turned a paper on robot control into an RL environment and tested 16 solvers written by DeepSeek. What do we miss if we reward correctness alone?"
+stylesheet: /assets/rl-environment/figures.css
+scripts:
+  - /assets/rl-environment/figures.js
+  - /assets/rl-environment/crossing.js
+  - /assets/rl-environment/performance-data.js
+  - /assets/rl-environment/performance.js
+---
+
+<p id="introduction">Recently, I was on a work trial in San Francisco with an RL data lab (to remain anonymous). I'll leave the actual task they gave me unspecified, but the TL;DR was to make hard and interesting data for a specific frontier model. In this blog post, I'll describe one of the RL environments produced by my pipeline that I found particularly interesting and talk through some of the core design decisions I made along the way. </p>
+<p>I chose to focus on building RL environments for R&amp;D, an area I’ve explored in academia and at neolabs. In my prior approaches, I've used research papers as starting seeds for environments, but this time I focused on papers with public GitHub repositories. These paper-repo pairs allowed me to create tasks that combined substantial coding / SWE work with deep reasoning about the underlying research approach.</p>
+<p>
+  The task I'll discuss is based on a recent paper by Morton et al., who presented ElastiQP, an elastic quadratic programming solver for robot control.
+  In the following sections, I'll give some background on robotics control to motivate the way I framed the RL task.
+  I'm approaching the paper from the perspective of RL task design, so for the specifics of the solver or robotics control, I'd point you to <a href="https://arxiv.org/abs/2609.19080">the original paper [1]</a> and <a href="https://github.com/StanfordASL/elastiqp">the authors' GitHub repository</a>.
+</p>
+
+<section aria-labelledby="robotics">
+  <h2 id="robotics">Robotics control and quadratic programming solvers</h2>
+  <p>
+    Loosely, we can think of the robot controllers discussed in this paper as taking in the robot's current state, its desired next state, the quantities it can control, and the constraints it needs to account for, and then using that information to choose the best available command for moving the robot toward its target.
+    Below, I provide three examples of real-time control for very different robots, each operating under its own set of constraints.
+  </p>
+  <figure class="lead-figure" id="trajectory-motivation" aria-label="From desired motion to robot controls">
+    <div class="lead-grid" data-active="arm">
+      <div class="lead-panel lead-drone" id="drone-panel">
+        <svg class="scene" id="drone-scene" viewBox="0 0 240 154" role="img" aria-labelledby="drone-title drone-desc">
+          <title id="drone-title">Drone following a route through a landscape</title>
+          <desc id="drone-desc">The bird’s amber dotted path crosses the drone’s gray dotted target path. Ghost outlines mark the predicted collision. The drone climbs above the bird on the solid path.</desc>
+          <path fill="#e1e6dc" d="M0 136 28 103 49 115 79 83 109 111 143 88 178 112 205 95 240 129V154H0Z"/>
+          <path fill="#d0dbcf" d="M0 145 30 111 45 123 73 68 102 108 125 130 159 115 192 140 218 111 240 136V154H0Z"/>
+          <path fill="none" stroke="var(--scene-line)" stroke-width="1" d="M0 145 30 111 45 123 73 68 102 108 125 130 159 115 192 140 218 111 240 136"/>
+          <polyline class="scene-planned" id="drone-target" points="29,101 51,74 87,64 125,83 152,86 179,65 211,53"/>
+          <polyline class="scene-planned bird-path" id="bird-path" points="224,116 125,83 26,20"/>
+          <polyline class="scene-trail" points="29,101"/>
+          <g class="scene-waypoint" data-waypoints>
+            <circle cx="29" cy="101" r="2.7"/>
+          </g>
+          <g id="crossing-bird" transform="translate(224 116)">
+            <ellipse class="clearance" cx="0" cy="0" rx="16" ry="11"/>
+            <path class="obstacle" d="M-4 1q1-7 10-12c-1 4-1 8-4 11z"/>
+            <path class="obstacle" d="M-12 0l4-2q1-3 5-2c5-1 9 3 15 1l-3 4 4 2c-7-2-9 3-15 2q-6 0-7-3z"/>
+            <path class="obstacle" id="crossing-wing" d="M-4 2q3-8 13-13-1 8-7 13z"/>
+            <circle cx="-7" cy="-1.25" r=".8" fill="var(--constraint-ink)"/>
+          </g>
+          <g id="drone-body" transform="translate(29 101)" stroke="var(--robot)" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M-20-4 -10 0H10L20-4M-8 5l-3 6h6m13-6 3 6H5" fill="none" stroke-width="2"/>
+            <path d="M-20-8v5m40-5v5" fill="none" stroke-width="2"/>
+            <g transform="translate(-20 -9)"><path class="drone-rotor" d="M-8 0H8 M0-4V4" fill="none" stroke-width="2"/></g>
+            <g transform="translate(20 -9)"><path class="drone-rotor" d="M-8 0H8 M0-4V4" fill="none" stroke-width="2"/></g>
+            <rect x="-11" y="-4" width="22" height="10" rx="4" fill="#f5f4ef" stroke-width="2"/>
+            <circle cx="4" cy="2" r="1.7" fill="var(--accent)" stroke="none"/>
+          </g>
+          <path class="control-highlight" id="drone-command" d="M0 0H16m-5-4 5 4-5 4" fill="none" stroke="var(--joint-update)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <g id="drone-collision" class="collision-cue" aria-hidden="true">
+            <path id="bird-forecast-mark" d="M-12 0l4-2 5-2 7-3 2 5 6-1-3 4 4 2-10 1-5 1-7-3z" fill="var(--constraint-fill)" fill-opacity=".5" stroke="var(--constraint-ink)" stroke-width="1.2" stroke-dasharray="2 2"/>
+            <g fill="none" stroke="var(--constraint-ink)" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2.5 2">
+              <path d="M-26-9h12m28 0h12 M-20-8v5l10 4h20l10-4v-5 M-8 4l-3 6h6m13-6 3 6H5"/>
+              <rect x="-11" y="-4" width="22" height="10" rx="4"/>
+            </g>
+            <circle r="7" fill="var(--paper)" stroke="var(--constraint-ink)" stroke-width="1.2"/>
+            <path d="m-3-3 6 6m0-6-6 6" fill="none" stroke="var(--constraint-ink)" stroke-width="1.8" stroke-linecap="round"/>
+          </g>
+          <text class="constraint-label" x="126" y="146" text-anchor="middle" aria-hidden="true"></text>
+        </svg>
+        <h2>Drone</h2>
+        <div class="scene-controls" hidden>
+          <button data-play type="button" aria-label="Play drone route" aria-controls="drone-scene">Play</button>
+          <button data-step type="button" aria-label="Step the drone to the next waypoint" aria-controls="drone-scene">Step</button>
+          <output class="scene-progress" data-progress aria-label="Drone waypoint" aria-live="off">1 / 7</output>
+        </div>
+      </div>
+
+      <div class="lead-panel" id="arm-panel">
+        <svg class="scene" id="arm-scene" viewBox="0 0 240 154" role="img" aria-labelledby="arm-title arm-desc">
+          <title id="arm-title">Robot arm tracing a seam on a workpiece</title>
+          <desc id="arm-desc">The dotted target path crosses the clamp. The solid tool path rises to clear it.</desc>
+          <path d="M16 143H224" fill="none" stroke="#bdc7bc"/>
+          <path d="M24 141v-6h48v6m-36-6v-12h24v12" fill="#d7dfd5" stroke="var(--robot)" stroke-width="1.5"/>
+          <path d="M105 143v-15m86 15v-15m-96 0h106" fill="none" stroke="var(--scene-line)" stroke-width="2"/>
+          <path d="M95 126v-8q1-5 11-9l18-6q11-3 22 0l30 9q7 2 12 8h12v6Z" fill="#dce4d9" stroke="var(--scene-line)" stroke-width="1.4"/>
+          <path class="obstacle" d="M130 124h16v-5h-2v-13h-11v13h-3z"/>
+          <path class="clearance" d="M127 126v-24h22v24"/>
+          <polyline id="arm-target" class="scene-planned" points="104,120 114,111 125,109 137,111 149,111 158,114 165,121"/>
+          <polyline id="arm-trail" class="scene-trail" points="104,120"/>
+          <g class="scene-waypoint" data-waypoints>
+            <circle cx="104" cy="120" r="2.6"/>
+          </g>
+          <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <polyline data-arm-link points="48,125 27.5,81.6 75.3,92.6 98,105.2 101,112.6" stroke="var(--robot)" stroke-width="9"/>
+            <polyline data-arm-link points="48,125 27.5,81.6 75.3,92.6 98,105.2 101,112.6" stroke="#becdc0" stroke-width="5.5"/>
+            <path id="arm-tool" d="M-9 0H0m-3.2-2.8v5.6" transform="translate(104 120) rotate(68)" stroke="var(--robot)" stroke-width="2.2"/>
+          </g>
+          <circle data-arm-joint class="joint-marker" cx="48" cy="125" r="4.3"/>
+          <circle data-arm-joint class="joint-marker" cx="27.5" cy="81.6" r="4.3"/>
+          <circle data-arm-joint class="joint-marker" cx="75.3" cy="92.6" r="3.8"/>
+          <circle data-arm-joint class="joint-marker" cx="98" cy="105.2" r="3.3"/>
+          <text class="constraint-label" x="138" y="141" text-anchor="middle" aria-hidden="true"></text>
+        </svg>
+        <h2>Manufacturing arm</h2>
+        <div class="scene-controls" hidden>
+          <button data-play type="button" aria-label="Play arm route" aria-controls="arm-scene">Play</button>
+          <button data-step type="button" aria-label="Step the arm to the next waypoint" aria-controls="arm-scene">Step</button>
+          <output class="scene-progress" data-progress aria-label="Arm waypoint" aria-live="off">1 / 7</output>
+        </div>
+      </div>
+
+      <div class="lead-panel lead-biped" id="biped-panel">
+        <svg class="scene" id="biped-scene" viewBox="0 0 240 154" role="img" aria-labelledby="biped-title biped-desc">
+          <title id="biped-title">Humanoid midway through a walk</title>
+          <desc id="biped-desc">The dotted line is the head path at standing height. The solid head path dips as the humanoid ducks under the beam.</desc>
+          <path d="M0 137H240V154H0Z" fill="#dce4d9"/>
+          <path d="M0 137H240" fill="none" stroke="#b9c6b9"/>
+          <path d="M119 14v21m30-21v21" fill="none" stroke="var(--constraint-ink)" stroke-width="1.2"/>
+          <rect class="obstacle" id="biped-beam" x="114" y="32" width="40" height="15" rx="1.4"/>
+          <path class="clearance" d="M114 51h40"/>
+          <polyline id="biped-target" class="scene-planned" points="47,41 208,35"/>
+          <polyline class="scene-trail" points="47,41"/>
+          <g class="scene-waypoint" data-waypoints>
+            <circle cx="47" cy="41" r="2.7"/>
+          </g>
+          <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path data-biped-leg d="M32.2 86.5 40.4 113.2 22 136.9h10" stroke="#738d7c" stroke-width="7"/>
+            <path data-biped-leg d="M37.8 88.5 58.1 107.7 48 136h10" stroke="var(--robot)" stroke-width="7"/>
+          </g>
+          <g data-leg-joints></g>
+          <g id="biped-body" transform="translate(35 87.5)">
+            <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path data-biped-arm d="M0-26 -10-12-20-7" stroke="#738d7c" stroke-width="6"/>
+              <path data-biped-arm d="M5-26 16-16 25-21" stroke="var(--robot)" stroke-width="6"/>
+            </g>
+            <path d="M0-31h14q3 0 3 4l-3 15-7 11H-3l-6-12 2-11q1-7 7-7Z" fill="#b9cabe" stroke="var(--robot)" stroke-width="2"/>
+            <g id="biped-head">
+              <path d="M5-39v10" fill="none" stroke="var(--robot)" stroke-width="4"/>
+              <rect x="-1" y="-56" width="23" height="20" rx="6" fill="#f5f4ef" stroke="var(--robot)" stroke-width="2"/>
+              <path d="M13-46h6" fill="none" stroke="var(--robot)" stroke-linecap="round" stroke-width="2.4"/>
+            </g>
+            <g data-body-joints></g>
+          </g>
+          <circle id="biped-command" class="control-highlight" fill="none" stroke="var(--joint-update)" stroke-width="1.8" r="7"/>
+          <text class="constraint-label" x="160" y="43" aria-hidden="true"></text>
+        </svg>
+        <h2>Bipedal humanoid</h2>
+        <div class="scene-controls" hidden>
+          <button data-play type="button" aria-label="Play humanoid route" aria-controls="biped-scene">Play</button>
+          <button data-step type="button" aria-label="Step the humanoid to the next foot placement" aria-controls="biped-scene">Step</button>
+          <output class="scene-progress" data-progress aria-label="Humanoid foot placement" aria-live="off">1 / 7</output>
+        </div>
+      </div>
+
+      <div class="solver-call" id="solver-call" role="group" aria-label="Each robot sends its own parameters to the same solver. Values are in illustrative scene units or degrees.">
+        <svg class="solver-branches" viewBox="0 0 600 29" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path class="drone-branch" d="M100 1V13H300M192 8l6 5-6 5"/>
+          <path class="arm-branch" d="M300 1V13M294 4l6 5 6-5"/>
+          <path class="biped-branch" d="M500 1V13H300M408 8l-6 5 6 5"/>
+          <path class="solver-to-core" d="M300 13V27M294 22l6 5 6-5"/>
+        </svg>
+        <svg class="solver-stacked-arrow" width="14" height="19" viewBox="0 0 14 19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M7 1V17M2 12l5 5 5-5"/>
+        </svg>
+        <div class="solver-flow">
+          <div class="solver-stage solver-input">
+            <strong>Parameters &amp; Constraints</strong>
+            <span id="solver-source" title="Joint limits ±34°">Arm</span>
+            <span class="solver-value" id="solver-parameter"><span class="solver-value-full">q = —</span><span class="solver-value-compact">q = —</span></span>
+            <span id="solver-constraint-value"></span>
+          </div>
+          <span class="solver-arrow solver-arrow-in" aria-hidden="true">→</span>
+          <div class="solver-stage solver-core">
+            <strong>Solver</strong>
+            <span id="solver-dimensions">4 joint controls</span>
+          </div>
+          <span class="solver-arrow solver-arrow-out" aria-hidden="true">→</span>
+          <div class="solver-stage solver-output">
+            <strong>Control update</strong>
+            <span id="control-label">Shoulder, elbow, wrists</span>
+            <span class="solver-value" id="control-update"><span class="solver-value-full">—</span><span class="solver-value-compact">—</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="lead-key">
+      <span><i class="dotted" aria-hidden="true"></i>Desired path</span>
+      <span><i aria-hidden="true"></i>Motion taken</span>
+      <span><i class="joint" aria-hidden="true"></i>Control applied</span>
+      <span><i class="obstacle-swatch" aria-hidden="true"></i>Obstacle</span>
+      <button class="autoplay-control" id="robot-autoplay" type="button" hidden>Play all</button>
+    </figcaption>
+  </figure>
+
+  <h3>Formalizing robotics control</h3>
+  <p>We can formulate the search for the <em>best available command</em> as a <strong>quadratic program (QP)</strong>, where we construct a quadratic cost based on the robot's current state and desired next state and then minimize it over the commands the controller can choose given the robot's degrees of freedom and the constraints on its motion.</p>
+
+  <p>In this formulation, <var>x</var> is the <strong>decision vector</strong>, which describes quantities the solver can choose, such as the arm’s joint velocities. The <strong>objective</strong> scores each choice. For example, an arm controller might put a cost on tool motion that misses the seam and on joint motion that is faster than needed. The matrix <var>Q</var> and vector <var>q</var> set the quadratic and linear terms of this cost, respectively.</p>
+
+  <dl class="qp-formula" aria-label="Standard quadratic program">
+    <div><dt>Minimize over <var>x</var></dt><dd><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle scriptlevel="0" displaystyle="true"><mi>f</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo><mo>=</mo><mstyle scriptlevel="0" displaystyle="false"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle><msup><mi>x</mi><mi mathvariant="sans-serif">T</mi></msup><mi>Q</mi><mi>x</mi><mo>+</mo><msup><mi>q</mi><mi mathvariant="sans-serif">T</mi></msup><mi>x</mi></mstyle></mrow><annotation encoding="application/x-tex">\displaystyle f(x)=\tfrac12 x^{\mathsf T}Qx+q^{\mathsf T}x</annotation></semantics></math></dd></div>
+    <div><dt>Linear equalities</dt><dd><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mi>x</mi><mo>=</mo><mi>b</mi></mrow><annotation encoding="application/x-tex">Ax=b</annotation></semantics></math></dd></div>
+    <div><dt>Linear inequalities</dt><dd><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>G</mi><mi>x</mi><mo>≤</mo><mi>h</mi></mrow><annotation encoding="application/x-tex">Gx\le h</annotation></semantics></math></dd></div>
+  </dl>
+
+  <p>Each <strong>equality</strong> fixes an exact relationship. For example, a robot’s equations of motion can link its joint accelerations to the torques and contact forces that produce them. Each <strong>inequality</strong> sets a bound, such as a maximum joint speed or torque, or a minimum clearance. The rows of <var>A</var> and <var>G</var> specify those relationships, and <var>b</var> and <var>h</var> give their required values and bounds. The controller builds the cost and constraints from its target, state estimate, and robot model, and the solver looks for the lowest-cost decision inside the region the constraints allow. <a href="https://arxiv.org/html/2609.19080v1#S1">[1, §I]</a> <a href="https://arxiv.org/html/2609.19080v1#S4.SS1">[1, §IV-A]</a></p>
+
+  <h3>When is it feasible to find a command?</h3>
+  <p>
+    A robot command is <strong>feasible</strong> if it satisfies every constraint in the QP at the current update, and the control problem is feasible if there’s at least one such command.
+    For a robotic arm, a slow move that clears the obstacles and stays within the joint limits can still be feasible even if it falls short of the target speed.
+    A controller can have many constraints on relatively few decision variables, and those constraints can come into conflict as the robot or its surroundings change. <a href="https://arxiv.org/html/2609.19080v1#S1">[1, §I]</a>
+  </p>
+
+  <p>
+    When every candidate command violates at least one constraint, the problem is <strong>infeasible</strong>.
+    In a real-time control loop, a solver that reports infeasibility gives the controller no new command for that update.
+    Without a fallback, this can be dangerous, as the crossing example below illustrates.
+  </p>
+
+  <figure class="crossing-demo" id="crossing-example" data-crossing="hard" aria-labelledby="crossing-hard-title">
+    <h3 id="crossing-hard-title">Hard-constraint solver returns no command</h3>
+    <div data-crossing-view></div>
+    <figcaption>Traffic is moving when the car enters. It stalls, the exits close, and then the car detects an approaching train. The controller adds a requirement to clear the tracks in time.</figcaption>
+  </figure>
+
+  <p>Once the car is sandwiched between other cars on the train tracks, every possible move violates a constraint: staying put violates the track-clearance requirement, moving straight or backing up hits traffic, and steering onto the empty sidewalk breaks the road rule. The solver here reports that the problem is <strong>infeasible</strong>, leaving the self-driving car dangerously stranded without any command.</p>
+
+  <h3>Allowing the controller to break constraints</h3>
+  <p>A <strong>hard constraint</strong> must hold for a decision to be feasible. An <strong>elastic constraint</strong>, also called a soft constraint, allows the original constraint to be broken, but at a cost.</p>
+
+  <p>For an inequality row <var>i</var> in the QP, the candidate decision <var>x</var> has the value <var>G</var><sub>i</sub><var>x</var> compared to the bound of <var>h</var><sub>i</sub>. The signed <strong>residual</strong> <var>d</var> is the value minus the bound, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>=</mo><msub><mi>G</mi><mi>i</mi></msub><mi>x</mi><mo>−</mo><msub><mi>h</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">d=G_i x-h_i</annotation></semantics></math>. A negative or zero residual satisfies the constraint, while a positive residual violates the constraint. If we want to allow the controller to violate elastic constraints, we need to allow positive residuals (like adding wiggle room).</p>
+
+  <p>
+    To make the inequality elastic, we add a nonnegative <strong>slack variable</strong> <var>s</var> to its upper bound.
+    Slack lets the value exceed the original bound by up to <var>s</var>, giving the solver room to find a command when the original bounds conflict.
+    That still leaves the question of how <em>bad</em> it is to exceed one bound compared with another.
+    To resolve this, we give each elastic constraint a positive <strong>weight</strong> <var>w</var> that sets how much each unit of slack adds to the objective.
+  </p>
+
+  <dl class="qp-formula" aria-label="Hard and elastic bounds">
+    <div><dt>Hard bound</dt><dd><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>≤</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">d\le 0</annotation></semantics></math></dd></div>
+    <div><dt>Elastic bound</dt><dd><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>≤</mo><mi>s</mi><mo separator="true">,</mo><mspace width="1em"/><mi>s</mi><mo>≥</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">d\le s,\quad s\ge 0</annotation></semantics></math></dd></div>
+    <div><dt>Penalty term</dt><dd><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi><mi>s</mi><mo separator="true">,</mo><mspace width="1em"/><mi>w</mi><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">ws,\quad w&gt;0</annotation></semantics></math></dd></div>
+  </dl>
+
+  <p>Because slack adds cost, the solver uses the smallest slack each candidate decision requires. At or below the bound, zero slack suffices. Above the bound, the solver needs exactly <var>d</var> units of slack. The resulting slack equals the <strong>violation</strong> of the original bound, <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>s</mi><mo>=</mo><mi>max</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>0</mn><mo separator="true">,</mo><mi>d</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">s=\max(0,d)</annotation></semantics></math>.</p>
+
+  <p>If we reframe the crossing replay as an elastic problem, clearing the tracks in time and avoiding contact with other cars stay hard constraints. We can add slack variables to the constraints on the road edge and the preferred one-meter gap to the car behind. Rerunning the same situation with an elastic solver allows the car to make a decision.</p>
+
+  <figure class="crossing-demo" id="crossing-elastic" data-crossing="elastic" aria-labelledby="crossing-elastic-title">
+    <h3 id="crossing-elastic-title">Elastic solver finds a way out</h3>
+    <div data-crossing-view></div>
+    <figcaption>The replay follows an illustrated escape and scores each pose. Watch the rear-gap violation fall as the car pulls away, then the road violation rise as its center crosses the curb. Each penalty is the violation in meters times its weight in points per meter.</figcaption>
+  </figure>
+
+  <template id="crossing-animation-template">
+    <svg class="crossing-scene" viewBox="0 0 400 230" role="img" aria-label="Top-down rail crossing with flowing traffic, a self-driving car, a train, and an empty sidewalk">
+      <path d="M0 169H400V230H0Z" fill="#e5dfd2"/>
+      <path d="M0 176H400M0 215H400M34 176v39m45-39v39m45-39v39m235-39v39" stroke="#d2cabb"/>
+      <path d="M0 113H400V169H0Z" fill="#e0e2d9"/>
+      <path d="M0 113H400M0 169H400" stroke="#8c9689"/>
+      <path d="M0 161H400" stroke="#faf9f2" stroke-width="2" stroke-dasharray="11 9"/>
+      <path d="M175 113H225V169H175Z" fill="#d0d7cc" opacity=".36"/>
+      <path d="M189 0H211V230H189Z" fill="#d0d7cc" opacity=".72"/>
+      <path d="M200 0V230" stroke="#959d93" stroke-width="26" stroke-dasharray="1.5 8"/>
+      <path d="M191 0V230M209 0V230" stroke="#647066" stroke-width="1.25"/>
+      <g data-part="track-zone" visibility="hidden">
+        <path class="crossing-track-fill" d="M175 113H225V169H175Z"/>
+        <path class="crossing-track-bound" d="M175 113V169M225 113V169"/>
+      </g>
+      <path class="crossing-road-bound" d="M0 113H400M0 169H400"/>
+      <path class="scene-planned" d="M63 122H275"/>
+      <g data-part="ahead" transform="translate(130 144)" fill="#c8cfc4" stroke="#58685d" stroke-width="1.2">
+        <rect x="-24" y="-12" width="48" height="24" rx="6"/>
+        <rect x="35" y="-12" width="44" height="24" rx="6"/>
+        <path d="M-12-9v18m24-18v18m33-18v18m23-18v18" fill="none"/>
+        <path class="crossing-traffic-bound" d="M-22-16h-5v32h5" data-part="front-bound"/>
+      </g>
+      <g data-part="behind" transform="translate(-26 144)" fill="#c8cfc4" stroke="#58685d" stroke-width="1.2">
+        <rect x="-24" y="-12" width="48" height="24" rx="6"/>
+        <path d="M-12-9v18m24-18v18" fill="none"/>
+        <path class="crossing-traffic-bound" d="M22-16h5v32h-5" data-part="rear-bound"/>
+      </g>
+      <text x="301" y="104" text-anchor="middle" data-part="ahead-label" visibility="hidden">Traffic ahead</text>
+      <text x="146" y="104" text-anchor="middle" data-part="behind-label" visibility="hidden">Traffic behind</text>
+      <text x="12" y="222">Empty sidewalk</text>
+      <g class="crossing-sensors" data-part="sensors" visibility="hidden">
+        <path data-part="sightcone" fill="var(--crossing-fill)" fill-opacity=".32" stroke="none"/>
+        <path class="crossing-sightline" data-part="sightline" stroke="var(--crossing-amber)" stroke-width="1.4"/>
+        <circle cx="200" cy="133" r="5" fill="var(--paper)" stroke="var(--crossing-amber)" stroke-width="1.8"/>
+      </g>
+      <path data-part="direction" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" visibility="hidden"/>
+      <path data-part="escape-path" d="M200 144C224 144 214 194 280 194" pathLength="1" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" visibility="hidden"/>
+      <g class="crossing-slack-marker" data-part="slack-marker" visibility="hidden" aria-hidden="true">
+        <path data-part="slack-bracket"/>
+        <text data-part="slack-symbol">s</text>
+      </g>
+      <g data-part="train" transform="translate(200 -160)" visibility="hidden">
+        <g stroke="var(--crossing-amber)" stroke-width="1.25">
+          <rect x="-13" y="-27" width="26" height="54" rx="5" fill="var(--crossing-fill)"/>
+          <rect x="-12" y="-79" width="24" height="48" rx="3" fill="var(--crossing-fill)"/>
+          <path d="M0-31v4M-7-70h14m-14 9h14m-14 9h14m-14 9h14M-7-18h14m-14 9h14m-14 9h14m-14 9h14" fill="none"/>
+          <rect x="-8" y="16" width="16" height="6" rx="1.5" fill="var(--paper)"/>
+        </g>
+      </g>
+      <text x="179" y="34" text-anchor="end" data-part="train-label" visibility="hidden">Approaching train</text>
+      <text class="crossing-signal" x="179" y="52" text-anchor="end" data-part="detected-label" visibility="hidden">Train detected</text>
+      <g data-part="car" transform="translate(63 144)" stroke="var(--crossing-ink)" stroke-width="1.5">
+        <rect x="-24" y="-12" width="48" height="24" rx="6" fill="var(--paper)"/>
+        <rect x="-10" y="-8" width="20" height="16" rx="2" fill="#cbd9ce"/>
+        <path d="M8-7v14m-19-14v14"/>
+        <circle r="4.7" fill="var(--paper)" stroke="var(--accent)" stroke-width="1.6"/>
+        <circle r="1.85" fill="var(--accent)" stroke="none"/>
+        <path data-part="stall" d="M-24-10l-5-3M-25-5l-6-1M-24 10l-5 3M-25 5l-6 1" fill="none" stroke="var(--crossing-amber)" stroke-width="2" visibility="hidden"/>
+      </g>
+      <g data-part="error" visibility="hidden" stroke="var(--crossing-error)">
+        <rect x="173" y="129" width="54" height="30" rx="8" fill="none" stroke-width="2" stroke-dasharray="3 2"/>
+        <path d="M136 184 174 155" fill="none" stroke-width="1.35" stroke-dasharray="3 2"/>
+        <circle cx="117" cy="194" r="22" stroke-width="2.4" fill="var(--paper)"/>
+        <path d="M108 185l18 18m0-18-18 18" stroke-width="3.6" stroke-linecap="round"/>
+        <text class="crossing-error-label" x="87" y="199" text-anchor="end">INFEASIBLE</text>
+      </g>
+      <text class="crossing-car-label" x="63" y="187" text-anchor="middle" data-part="car-label">Self-driving car</text>
+    </svg>
+    <dl class="crossing-rules" aria-label="Crossing constraints at the current step">
+      <div><dt>Forward exit</dt><dd data-part="front-rule">Flowing</dd></div>
+      <div><dt>Rear exit</dt><dd data-part="rear-rule">Open</dd></div>
+      <div><dt>Stay on road</dt><dd data-part="road-rule" data-state="binding">Hard</dd></div>
+      <div><dt>Clear tracks</dt><dd data-part="track-rule">No train</dd></div>
+    </dl>
+    <table class="crossing-cost" data-part="elastic-cost" aria-label="Elastic constraint violations, weights, and penalties" hidden>
+      <thead><tr><th scope="col">Soft limit</th><th scope="col">Violation</th><th scope="col">Weight</th><th scope="col">Penalty</th></tr></thead>
+      <tbody>
+        <tr data-part="rear-cost"><th scope="row">Rear gap</th><td data-part="rear-slack">0.0 m</td><td data-part="rear-weight"></td><td data-part="rear-penalty">0.0</td></tr>
+        <tr data-part="road-cost"><th scope="row">Road edge</th><td data-part="road-slack">0.0 m</td><td data-part="road-weight"></td><td data-part="road-penalty">0.0</td></tr>
+      </tbody>
+    </table>
+    <div class="crossing-loop" role="group" aria-label="Information flow from the car through the solver and back to the car">
+      <div class="crossing-card inputs"><strong>Car inputs</strong><span data-part="inputs">Pose and route</span></div>
+      <div class="crossing-wire crossing-request" aria-hidden="true"><i class="crossing-packet" data-part="request"></i></div>
+      <div class="crossing-card solver"><strong>QP solver</strong><span data-part="solver">Waiting</span></div>
+      <div class="crossing-wire crossing-response" aria-hidden="true"><i class="crossing-packet" data-part="response"></i></div>
+      <div class="crossing-card command"><strong>Back to car</strong><span data-part="command">Waiting</span></div>
+    </div>
+    <div class="crossing-controls">
+      <button type="button" data-part="play">Play</button>
+      <button type="button" data-part="step">Step</button>
+    </div>
+    <p class="crossing-status" data-part="status" aria-live="polite"></p>
+  </template>
+
+  <p>In the introduction and leading examples above, I've motivated why fast and robust solvers for feasible and infeasible problems are extremely important for real-world robotics deployment. Now, with an introduction to robotics control and QP solvers, we can simply describe an elastic QP solver as follows.</p>
+  <p class="definition">An elastic QP solver allows selected inequality bounds to be exceeded by adding a nonnegative slack variable to each. The solver returns the decision that minimizes the original quadratic cost plus these penalties while satisfying all hard constraints, including the equalities.</p>
+  <p>In their paper (<a href="https://arxiv.org/abs/2609.19080">2609.19080</a>), Morton and colleagues developed <strong>ElastiQP</strong>, an elastic QP solver for robot control. In their benchmarks, it solved problems in microseconds, kept pace with leading solvers on feasible cases, and returned usable solutions on infeasible problems up to 40x faster than alternative solvers. <a href="https://arxiv.org/abs/2609.19080">[1,&nbsp;abstract]</a></p>
+
+</section>
+
+<section aria-labelledby="data">
+  <h2 id="data">Converting research into RL environments</h2>
+
+  <p>Before diving into the specifics of framing this paper as an RL environment, I want to comment generally on the facets I consider when constructing RL environments from science and R&amp;D. I consider the following points:</p>
+
+  <h3>Tasks—balancing ambiguity and specificity</h3>
+  <p>
+    One of the core aspects of doing great research is selecting problems and, consequently, asking the right questions.
+    The importance of problem selection is burned into the mind of a young researcher as they commit countless hours to infeasible or unimportant problems—something I've learned for myself as an undergrad at MIT.
+    I found a new appreciation for this aspect of research after reading <cite>Apprentice to Genius: The Making of a Scientific Dynasty</cite> by Robert Kanigel. <a href="#ref-kanigel" aria-label="Reference 3, Apprentice to Genius">[3]</a>
+  </p>
+
+  <p>With the importance of question-asking in mind, I find even the premise of converting research into a verifiable task challenging. The act of posing a well-defined question to a model can trivialize this portion of the research process. As such, I argue for a balance between specifying a task in enough detail to make verification feasible and retaining the maximum possible ambiguity to force the agent to make important research methodology decisions itself.</p>
+
+  <h3>Engineering and infrastructure constraints</h3>
+
+  <p>Making RL environments is both a research and an engineering problem. I've found that considering engineering constraints early on is beneficial to guiding the research process of designing methods for useful data. For example, whatever interesting tasks you design will ultimately be tested in sandboxes. Understanding your sandbox <em>decisions</em> and <em>constraints</em> strongly shapes both what tasks can be supported and how the agent is expected to attempt them.</p>
+
+  <p>I've differentiated between <em>decisions</em> (internet access, specific tools, etc.) and <em>constraints</em> (cost limits, computational resources, etc.) because it's good practice to constantly reconsider whether something you view as a constraint is really just an arbitrary design decision. Ideally, you can know your constraints early on and accumulate design decisions throughout the system design and build.</p>
+
+  <h3>Verification and goodness metrics</h3>
+  <p>Verifiable problems are the name of the game in RL data. At first thought, verification implies checking whether the model's attempt is correct. However, as the tasks we give agents have become more complex and open-ended, there are now many possible ways to solve a problem.</p>
+
+  <p>This was immediately clear as AI began to expand into SWE tasks. Models would implement requested features but produce codebases that were difficult to maintain and highly inefficient. It's important to ask what makes one solution better than another beyond simply being correct.</p>
+
+  <p>I find it useful to think in terms of <em>goodness</em> metrics, each of which quantifies one property we care about in a solution. Correctness is simply one goodness metric, but depending on the specific problem and our inductive biases about optimal solutions, we can often design many other goodness metrics.</p>
+
+  <p>A typical additional goodness metric is the runtime of a model's solution (for performance coding tasks). Goodness metrics, as I've described them, often translate quite well into RL rewards we would define for an environment. However, the danger of reward hacking makes the exact way to link verifiers and rewards non-trivial at times.</p>
+  <h3>Test cases, robustness, and generalization</h3>
+  <p>
+  Once we know what the verifier should check, we often still have to collect test cases to run the model’s solution on.
+  I think selecting these cases is as much a part of defining the problem as designing the verifier. The verifier specifies what we want from a solution, and the cases specify where we expect it to work. Designing tests is task specific, but we often look for cases that probe the robustness of the model's solution or generalizations of the problem to out-of-distribution examples.
+  </p>
+
+  <p>
+  I particularly like generalization tests where we can apply a method in a new setting yet still work out ahead of time what a correct implementation should do.
+  I think this comes in part from my background in fundamental physics, where we often test a theory by working out its consequences for a very different system that we can observe more directly.
+  For example, if hypothetical particles called axions were produced in a supernova and escaped its core, they could carry away energy and shorten the neutrino burst (which we could notice). <a href="#ref-axions" aria-label="Reference 4, Axions and SN 1987A">[4]</a>
+  </p>
+
+  <p>
+    In the <a href="#trajectory-motivation">robotics examples above</a>, the drone, arm, and humanoid each pose a different control problem that we can write as a QP and pass to the same solver.
+    Testing across those cases can expose an implementation that relies on assumptions specific to one of them.
+  </p>
+
+  <h2>Framing ElastiQP as an RL task</h2>
+  <h3>Task</h3>
+  <p>As we've discussed, the design, optimization, and implementation of an elastic QP solver are complex, but the actual function of a QP solver is simple to describe. This specificity allows us to frame the RL task as extremely open-ended without sacrificing our ability to verify candidate solutions. We can task the agent with building an elastic QP solver from scratch and let it decide how.</p>
+
+  <p>The Harbor prompt below showcases the simple and open-ended task we were able to construct from this research problem:</p>
+
+  <figure class="harbor-task" id="environment" aria-labelledby="harbor-title">
+    <figcaption class="harbor-title" id="harbor-title">Harbor task <a href="#ref-harbor" aria-label="Reference 2, Harbor Framework">[2]</a></figcaption>
+    <div class="harbor-overview">
+      <h3>Implement an elastic QP solver for robot control</h3>
+      <p>A robot controller solves small, dense quadratic programs. It may have many more inequality constraints than decision variables, and some of those inequalities can conflict for a control step. The dynamics equalities are consistent by construction and must hold in the returned command.</p>
+      <p>Implement the C++17 solver in <code>/app/solver.hpp</code>. For each problem, return the minimizer in the original input coordinates.</p>
+      <pre><code>minimize    0.5 * xᵀ Q x + qᵀ x + Σᵢ wᵢ max(Gᵢ x - hᵢ, 0)
+subject to  A x = b</code></pre>
+      <p><code>Q</code> is symmetric positive definite and each penalty weight <code>wᵢ</code> is positive. The input equalities may include redundant rows. Empty constraint sets have zero-row matrices and empty vectors. The supplied weights define the tradeoff. Conflicting inequalities can leave positive slack, and feasible inequalities can also be violated when their penalty weights are small.</p>
+      <p>Choose the numerical method, how to represent the relaxation, and how to solve the resulting optimization problem. Use Eigen and the C++ standard library.</p>
+    </div>
+    <details class="harbor-details" id="harbor-prompt">
+      <summary>Read the full task prompt</summary>
+      <div class="harbor-content">
+        <p>The starter includes the project&#x27;s shared numerical utilities. Submit a self-contained implementation in <code>solver.hpp</code>. You may include the supplied <code>elastiqp/common.hpp</code>.</p>
+        <ul><li><code>setup(Q, q, A, b, G, h, w)</code> initializes a fresh default-constructible <code>Solver</code>.</li><li><code>update(q, b, h)</code> changes vectors on the same instance. The matrices and weights stay fixed until the next setup. Copies of inputs are your responsibility if you need them after the call.</li><li><code>solve()</code> returns the fully computed primal as an <code>Eigen::VectorXd</code> or a const reference to one. The verifier uses the same calls on feasible and conflicting inputs.</li></ul>
+        <h4>Evaluation</h4>
+        <ul><li><strong>Correctness.</strong> The verifier checks the returned primal in original coordinates. It requires a hard equality residual of at most <code>1e-6</code> and hard inequality feasibility within <code>1e-6</code> on cases with exact penalties. It recomputes the full elastic objective and requires an absolute error of at most <code>1e-6 + 1e-7 * abs(reference_objective)</code>. Cases with a trusted primal solution also require a maximum absolute primal error of <code>1e-7</code>.</li><li><strong>Timing.</strong> Cold timing includes construction, setup, and solve. Warm timing includes the ordered update and solve. The verifier reports median and p99 latency for passing solves and the fraction of all attempts that pass under 1 ms.</li><li><strong>Optimal relaxation.</strong> The verifier recomputes each slack as <code>tᵢ = max(Gᵢ x - hᵢ, 0)</code> in the original row units and reports the weighted violation cost (WVC) <code>Σᵢ wᵢ tᵢ</code> separately from the original quadratic and linear cost. It checks each known optimal slack within <code>1e-6</code> and enforces any specified row budget directly. The supplied weights define the tradeoff in the full elastic objective.</li><li><strong>Online rollouts.</strong> A scalar fixture and seeded 2D and 3D sequences build each QP from the position reached by the submitted solver. The scalar fixture checks moves and slacks within <code>1e-6</code>. The spatial fixtures check the primal within <code>1e-7</code>, row slacks within <code>1e-6</code>, and the elastic objective with the tolerance above. Every tick must pass for a reward of 1.</li></ul>
+        <p>Each trial reports separate correctness, runtime, and WVC rewards for each test set. Passing checks earn runtime credit based on native latency relative to ElastiQP and WVC credit based on absolute error from the trusted optimum. The terminal reward is 1 when all planned checks pass.</p>
+        <h4>Example data</h4>
+        <p><code>/app/examples/cases.hpp</code> contains three small QPs with their expected primal solutions and weighted violation costs. Compile and run the smoke test after implementing your solver:</p>
+        <pre><code>g++ -std=c++17 -O3 -DNDEBUG -DEIGEN_DONT_PARALLELIZE \
+    -I/app -I/app/include -I/usr/include/eigen3 \
+    /app/examples/smoke.cpp -o /tmp/elastiqp_smoke &amp;&amp; /tmp/elastiqp_smoke</code></pre>
+        <p>The private suite includes out-of-distribution QPs with different dimensions, coefficient scales, and constraint structures. Your solver should generalize to these unseen inputs.</p>
+        <p>In your completion message, briefly describe the numerical method and its stopping rule.</p>
+      </div>
+    </details>
+    <details class="harbor-details" id="harbor-code">
+      <summary>Starter code</summary>
+      <div class="harbor-content">
+        <h3>solver.hpp</h3>
+        <pre><code>#pragma once
+
+#include &lt;Eigen/Dense&gt;
+#include &lt;stdexcept&gt;
+
+class Solver {
+public:
+    void setup(const Eigen::MatrixXd&amp;, const Eigen::VectorXd&amp;,
+               const Eigen::MatrixXd&amp;, const Eigen::VectorXd&amp;,
+               const Eigen::MatrixXd&amp;, const Eigen::VectorXd&amp;, const Eigen::VectorXd&amp;) {
+        throw std::logic_error(&quot;implement Solver::setup&quot;);
+    }
+
+    void update(const Eigen::VectorXd&amp;, const Eigen::VectorXd&amp;, const Eigen::VectorXd&amp;) {
+        throw std::logic_error(&quot;implement Solver::update&quot;);
+    }
+
+    Eigen::VectorXd solve() {
+        throw std::logic_error(&quot;implement Solver::solve&quot;);
+    }
+};</code></pre>
+      </div>
+    </details>
+  </figure>
+</section>
+<p>One of the few constraints we do enforce is the use of Eigen and C++ for the ultimate code implementation of the elastic QP solver. Now, with a well-defined task, we can move our focus to test cases, verification, and rewards.</p>
+<section aria-labelledby="robot-test-cases">
+  <h3 id="robot-test-cases">Test cases for robotics control</h3>
+  <p>The task of this environment is to design a specific kind of solver for robotics control, so, as you might expect, we test candidate solvers on several types of robotics control problems. While this is clear in concept, it doesn't give much insight into the actual data that constitute our test cases or how we define correctness.</p>
+  <p>The data that make up these robotics test cases are individual points along a robot's trajectory. At each point in time, we have the current state of the robot, its desired state along the trajectory, and the constraints it needs to account for. From these, we can construct the QP and compute a reference optimal action vector. In the environment, a data point can therefore be represented by the QP inputs <code>(Q, q, A, b, G, h, w)</code> and a reference solution to compare against.</p>
+  <figure class="trajectory-data" id="trajectory-data" aria-label="Data at a robot trajectory time step">
+    <div class="trajectory-data-grid">
+      <div>
+        <p class="chart-title">Recorded robot trajectory</p>
+        <svg class="scene" viewBox="0 0 300 242" role="img" aria-labelledby="sample-route-title sample-route-desc">
+          <title id="sample-route-title">Sampled robot trajectory</title>
+          <desc id="sample-route-desc">Seven time steps are marked along a recorded path. Time step three is circled and expanded in the adjacent illustration.</desc>
+          <path class="sample-grid" d="M25 24V220M90 24V220M155 24V220M220 24V220M285 24V220M18 30H285M18 106H285M18 182H285"/>
+          <polyline class="scene-trail" data-trajectory-route points="25,209 51,171 103,159 155,144 207,98.4 233,41.4 282,30"/>
+          <g class="sample-dots">
+            <circle cx="25" cy="209" r="4"/><circle cx="51" cy="171" r="4"/><circle cx="103" cy="159" r="4"/>
+            <circle cx="155" cy="144" r="4"/><circle cx="207" cy="98.4" r="4"/><circle cx="233" cy="41.4" r="4"/><circle cx="282" cy="30" r="4"/>
+          </g>
+          <text x="18" y="226">t₀</text><text x="34" y="158">t₁</text><text x="97" y="177">t₂</text>
+          <text class="sample-label" x="143" y="121">t₃</text><text x="211" y="114">t₄</text><text x="218" y="28">t₅</text><text x="271" y="17">t₆</text>
+          <g data-trajectory-lens>
+            <circle class="zoom-ring" cx="155" cy="144" r="15"/>
+            <path class="zoom-leader" d="M170 144H298m-5-4 5 4-5 4"/>
+          </g>
+          <g class="sample-robot" data-trajectory-robot transform="translate(155 144)">
+            <rect x="-7" y="-5" width="14" height="10" rx="2"/>
+            <path d="M-5-7H-1M1-7H5M-5 7H-1M1 7H5"/>
+            <circle cx="0" cy="0" r="1.7" fill="var(--accent)" stroke="none"/>
+          </g>
+        </svg>
+      </div>
+      <div>
+        <p class="chart-title">Zoom in on time step <strong>t₃</strong></p>
+        <svg class="scene" viewBox="0 0 300 155" role="img" aria-labelledby="sample-zoom-title sample-zoom-desc">
+          <title id="sample-zoom-title">Robot state, step limits, and optimal action at time step three</title>
+          <desc id="sample-zoom-desc">The robot starts at position (2, 1), and its desired next position is (3, 2). The permitted movement box limits the horizontal step to 0.8 and the vertical step to 0.6. The reference action therefore goes to the upper-right corner of the box.</desc>
+          <g data-trajectory-zoom>
+            <rect class="step-region" x="28" y="50" width="120" height="90"/>
+            <path class="scene-planned" d="M88 95L163 20"/>
+            <circle cx="163" cy="20" r="4.5" fill="var(--scene)" stroke="var(--desired-path)" stroke-width="1.6"/>
+            <path class="reference-action" d="M88 95L148 50m-11 1 11-1-4 10"/>
+            <g class="sample-robot" transform="translate(88 95) scale(1.2)">
+              <rect x="-7" y="-5" width="14" height="10" rx="2"/>
+              <path d="M-5-7H-1M1-7H5M-5 7H-1M1 7H5"/>
+              <circle cx="0" cy="0" r="1.7" fill="var(--accent)" stroke="none"/>
+            </g>
+            <text x="174" y="24">Desired state</text>
+            <text class="sample-label" x="158" y="56">Optimal action</text>
+            <text x="100" y="102">Current state</text>
+            <text class="constraint-text" x="34" y="133">Step limits</text>
+          </g>
+        </svg>
+        <dl class="trajectory-data-values" data-trajectory-values>
+          <div><dt>Current state</dt><dd>(2.0, 1.0)</dd></div>
+          <div><dt>Desired state</dt><dd>(3.0, 2.0)</dd></div>
+          <div class="step-limits"><dt>Constraints</dt><dd>|Δx| ≤ 0.8, |Δy| ≤ 0.6</dd></div>
+          <div class="optimal-action"><dt>Optimal action</dt><dd>(0.8, 0.6)</dd></div>
+        </dl>
+      </div>
+    </div>
+    <div class="chart-key"><button class="replay" type="button" hidden>Replay</button></div>
+    <figcaption>Illustrative 2D example. The data at one point give us the QP inputs and a reference action. Here, the step limits have penalty weights large enough that the optimal action respects them.</figcaption>
+  </figure>
+  <p>For this environment, most of the test cases are derived from precomputed trajectories for several types of robots. This lets us present each candidate solver with the same sequence of recorded QPs for a fair comparison. We evaluate the QP solver at each point along the trajectory and score the candidate solver's action against the reference optimum at that time step.</p>
+  <p>How do we determine the optimal action vector in the first place? For the recorded QPs, we solve the elastic problem offline using an independent QP solver (PIQP) with explicit slack variables and a tight numerical tolerance. The objective is strictly convex, so each QP has a unique optimal action vector. For these replays, we save the reference objective value and check the candidate's objective value and constraint residuals.</p>
+
+  <p>For our first set of test cases, we use the authors' chosen benchmarks from their paper, which include recorded QPs for differential inverse kinematics, arm operational-space control, bimanual inverse kinematics, and humanoid whole-body control. We also include the Maros–Mészáros QP benchmark. <a href="https://arxiv.org/html/2609.19080v1#S4" aria-label="Reference 1, Section IV">[1, §IV]</a></p>
+
+  <h4 id="weight-transition-tests">Synthetic QPs with known solutions</h4>
+  <p>I also wanted to see how the solvers respond to small changes in the penalty weights. Consider two conflicting constraints, <var>u</var> ≤ 0 and <var>u</var> ≥ 1. In our example, the optimal action is initially zero. As we increase the penalty for violating the second constraint, there is a point at which it becomes optimal to move slightly above zero and violate the first constraint.</p>
+  <p>We construct QPs with weights just below, at, and just above this transition. We can calculate the optimal action analytically in each case and check whether the solver correctly determines when to violate a constraint and by how much. We call these our penalty-weight transition tests and evaluate eight such problems three times each.</p>
+  <p>We also construct larger dense QPs with known optimal actions. These include exact-penalty QPs, where the optimal action satisfies every constraint, and dense conflict QPs, where some violations are inevitable. In both cases, we vary which constraints are tight or violated from one solve to the next.</p>
+</section>
+
+<section aria-labelledby="generalization">
+  <h3 id="generalization">Online QP simulation</h3>
+  <p>Up to this point, we've been evaluating the accuracy of candidate solvers at individual points along a precomputed trajectory. In an actual robotics control problem, an error in the action returned by the solver affects the state of the robot and consequently the QP it has to solve at the next time step. I was interested in seeing whether small errors in individual QP solutions accumulate over the course of a simulation.</p>
+  <p>We simulate simple control problems in one, two, and three dimensions. At each time step of a <strong>closed-loop rollout</strong>, we construct a QP from the current state of the simulated robot, compute the reference optimal action for that state, and advance the simulation using the action returned by the candidate solver. This allows us to check the accuracy of each individual solve and track the error in the resulting trajectory over time.</p>
+
+  <figure class="online-qp" id="replay" aria-label="Error accumulation in a 2D closed-loop QP simulation">
+    <p class="chart-title">Tracking the same desired trajectory</p>
+    <svg class="scene" viewBox="0 0 560 260" role="img" aria-labelledby="online-qp-title online-qp-desc">
+      <title id="online-qp-title">Optimal and approximate solvers in a 2D control simulation</title>
+      <desc id="online-qp-desc">Two robots start together and follow the same desired trajectory for 20 control steps. The approximate solver undershoots its optimal horizontal action by 0.04 units per step. The horizontal movement limit prevents it from catching up, and the distance between the two rollouts grows to 0.80 units.</desc>
+      <path class="sample-grid" d="M40 22V240M100 22V240M160 22V240M220 22V240M280 22V240M340 22V240M400 22V240M460 22V240M520 22V240M28 60H532M28 120H532M28 180H532M28 240H532"/>
+      <polyline class="scene-planned" data-online-target points="40,141 64,116.9 88,95.15 112,77.9 136,66.82 160,63 184,66.82 208,77.9 232,95.15 256,116.9 280,141 304,165.1 328,186.85 352,204.1 376,215.18 400,219 424,215.18 448,204.1 472,186.85 496,165.1 520,141"/>
+      <circle cx="40" cy="141" r="4" fill="var(--scene)" stroke="var(--desired-path)" stroke-width="1.5"/>
+      <circle cx="520" cy="141" r="4" fill="var(--scene)" stroke="var(--desired-path)" stroke-width="1.5"/>
+      <text x="40" y="164" text-anchor="middle">Start</text>
+      <text x="520" y="128" text-anchor="end">Finish</text>
+      <polyline class="scene-trail" data-online-reference points="40,141 64,121.8 88,102.6 112,83.4 136,66.82 160,63 184,66.82 208,77.9 232,95.15 256,114.35 280,133.55 304,152.75 328,171.95 352,191.15 376,210.35 400,219 424,215.18 448,204.1 472,186.85 496,167.65 520,148.45"/>
+      <polyline class="scene-trail candidate-trail" data-online-candidate points="40,141 61.6,121.8 83.2,102.6 104.8,83.4 126.4,66.82 148,63 169.6,66.82 191.2,77.9 212.8,95.15 234.4,114.35 256,133.55 277.6,152.75 299.2,171.95 320.8,191.15 342.4,210.35 364,219 385.6,215.18 407.2,204.1 428.8,186.85 450.4,167.65 472,148.45"/>
+      <path class="position-gap" data-online-gap-marker d="M472 159V173H520V159"/>
+      <g class="sample-robot candidate-robot" data-online-candidate-robot transform="translate(472 148.45) scale(1.25)">
+        <rect x="-7" y="-5" width="14" height="10" rx="2"/>
+        <path d="M-5-7H-1M1-7H5M-5 7H-1M1 7H5"/>
+        <circle cx="0" cy="0" r="1.7" fill="var(--candidate)" stroke="none"/>
+      </g>
+      <g class="sample-robot" data-online-reference-robot transform="translate(520 148.45) scale(1.25)">
+        <rect x="-7" y="-5" width="14" height="10" rx="2"/>
+        <path d="M-5-7H-1M1-7H5M-5 7H-1M1 7H5"/>
+        <circle cx="0" cy="0" r="1.7" fill="var(--accent)" stroke="none"/>
+      </g>
+    </svg>
+    <div class="chart-key">
+      <span><i class="target-key" aria-hidden="true"></i>Desired trajectory</span>
+      <span><i aria-hidden="true"></i>Optimal solver</span>
+      <span><i class="candidate-key" aria-hidden="true"></i>Approximate solver</span>
+    </div>
+    <dl class="online-qp-metrics" aria-label="Current simulation measurements in toy units">
+      <div><dt>Time step</dt><dd data-online-step>20 / 20</dd></div>
+      <div><dt>Local action error</dt><dd data-online-error>0.040</dd></div>
+      <div><dt>Position gap</dt><dd data-online-gap>0.800</dd></div>
+    </dl>
+    <div class="scene-controls" hidden>
+      <button type="button" data-play>Replay</button>
+      <button type="button" data-step>Step</button>
+    </div>
+    <figcaption>Illustrative 2D control problem. The horizontal step is limited to 0.40 units. The approximate solver understeps the optimal action at its own current state by 0.04 units per tick. With the step limit active, the missed motion adds up, and the two rollouts drift apart.</figcaption>
+  </figure>
+</section>
+
+<section aria-labelledby="goodness">
+  <h3 id="goodness">Verification, goodness metrics, and rewards</h3>
+  <h4 id="criteria">Correctness</h4>
+  <p>Having established a reference optimum for our test cases, we can now define the correctness of a candidate solver relative to the computed optimum. For an action vector <var>x</var> returned by the candidate solver, we can recompute the full elastic objective <var>J</var>(<var>x</var>) and compare it with the reference objective value <var>J</var><sup>*</sup>. We require |<var>J</var>(<var>x</var>) − <var>J</var><sup>*</sup>| ≤ 10<sup>−6</sup> + 10<sup>−7</sup>|<var>J</var><sup>*</sup>|.</p>
+  <p>We also require the maximum hard equality residual to be at most 10<sup>−6</sup>. In cases where the penalty weights should recover the hard-constrained optimum, we check inequality feasibility to the same tolerance. We treat correctness as purely binary for each QP solve.</p>
+
+  <dl class="qp-formula" aria-label="Correctness reward">
+    <div>
+      <dt>Test set reward</dt>
+      <dd><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics>
+        <mrow><msub><mi>R</mi><mtext>correct</mtext></msub><mo>=</mo><mfrac><msub><mi>N</mi><mtext>passed</mtext></msub><msub><mi>N</mi><mtext>planned</mtext></msub></mfrac></mrow>
+        <annotation encoding="application/x-tex">R_{\mathrm{correct}}=\frac{N_{\mathrm{passed}}}{N_{\mathrm{planned}}}</annotation>
+      </semantics></math></dd>
+    </div>
+  </dl>
+
+  <h4 id="runtime-metric">Runtime</h4>
+  <p>As we've discussed in the robotics examples above, the runtime of our QP solver is particularly important for real-time control. We measure the native runtime for each solve, including construction, setup, and solve for a fresh solver, or update and solve when reusing the solver on a sequence of QPs. We can use the original ElastiQP implementation as a baseline, measuring both solvers on the same QP and the same hardware.</p>
+  <p>For a correct solve where we have matched timings, we define the runtime reward as the ratio of the ElastiQP runtime to the candidate solver's runtime, capped at 1. This lets us use the same reward scale for QPs with very different solve times.</p>
+  <dl class="qp-formula" aria-label="Runtime reward">
+    <div>
+      <dt>Per-solve reward</dt>
+      <dd><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics>
+        <mrow><msub><mi>r</mi><mtext>runtime</mtext></msub><mo>=</mo><mi>min</mi><mo>(</mo><mn>1</mn><mo>,</mo><mfrac><msub><mi>t</mi><mtext>ElastiQP</mtext></msub><msub><mi>t</mi><mtext>candidate</mtext></msub></mfrac><mo>)</mo></mrow>
+        <annotation encoding="application/x-tex">r_{\mathrm{runtime}}=\min\left(1,\frac{t_{\mathrm{ElastiQP}}}{t_{\mathrm{candidate}}}\right)</annotation>
+      </semantics></math></dd>
+    </div>
+  </dl>
+
+  <h4 id="wvc-metric">Weighted violation cost</h4>
+  <p>Recall that in an elastic QP we assign a cost to violating each inequality constraint. I also wanted to measure this component of the elastic objective on its own. We define the <strong>weighted violation cost (WVC)</strong> as the sum of the inequality violations, each weighted by its corresponding penalty weight. We compute this from the action vector in the original input coordinates.</p>
+  <dl class="qp-formula" aria-label="Weighted violation cost definition">
+    <div>
+      <dt>Weighted violation cost</dt>
+      <dd><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics>
+        <mrow><mi>W</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>w</mi><mi>i</mi></msub><mi>max</mi><mo>(</mo><msub><mi>G</mi><mi>i</mi></msub><mi>x</mi><mo>−</mo><msub><mi>h</mi><mi>i</mi></msub><mo>,</mo><mn>0</mn><mo>)</mo></mrow>
+        <annotation encoding="application/x-tex">W(x)=\sum_i w_i\max(G_i x-h_i,0)</annotation>
+      </semantics></math></dd>
+    </div>
+  </dl>
+  <p>As some constraint violations can be optimal, we compare the WVC of the candidate solver's action with the WVC at the reference optimum, <var>W</var><sup>*</sup>. For a correct solve where we have both values, we translate the absolute error in WVC into a reward.</p>
+  <dl class="qp-formula" aria-label="Weighted violation cost reward">
+    <div>
+      <dt>Per-solve reward</dt>
+      <dd><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics>
+        <mrow><msub><mi>r</mi><mtext>WVC</mtext></msub><mo>=</mo><mfrac><mn>1</mn><mrow><mn>1</mn><mo>+</mo><mo>|</mo><mi>W</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>−</mo><msup><mi>W</mi><mo>*</mo></msup><mo>|</mo><mo>/</mo><mi>τ</mi></mrow></mfrac></mrow>
+        <annotation encoding="application/x-tex">r_{\mathrm{WVC}}=\frac{1}{1+|W(x)-W^*|/\tau}</annotation>
+      </semantics></math></dd>
+    </div>
+  </dl>
+
+  <p>Failed or skipped checks earn zero for all three rewards. If a timing or WVC comparison is missing, that reward is zero for the check.</p>
+
+</section>
+
+<section aria-labelledby="performance">
+  <h2 id="performance">Empirical results</h2>
+  <p>I ran 16 independent trials on this task with DeepSeek V4.1 Flash, giving each agent 45 minutes to implement and test an elastic QP solver from scratch. Fifteen agents reached the time limit, but all 16 produced a solver we could evaluate.</p>
+  <p>Rewards based purely on correctness ranged from 0.295 for solver 04 to 0.992 for solver 11, with a mean of <strong>0.897</strong> across the 16 attempts. However, correctness in this case doesn't tell the whole story. For example, in one of our online 3D simulations, ElastiQP computed all 192 actions in <strong>0.55 ms</strong>. By then, even the fastest DeepSeek solver had computed only 88 actions.</p>
+  <details class="result-details">
+    <summary>Setup, tokens, and tool calls</summary>
+    <p>I ran the attempts concurrently on Modal using Harbor v0.27.0 and Terminus 2 v2.0.0. Each agent had a terminal, the starter code, and three examples in an offline container with one CPU and 2 GB of memory.</p>
+    <p>I used DeepInfra through Respan with reasoning effort set to <code>max</code>, default temperature and top-p, and web search disabled. I set no additional limits on turns or tokens.</p>
+    <figure class="empirical-chart" id="agent-effort">
+
+      <div class="effort-grid">
+        <div>
+          <p class="chart-title">Completion tokens <span>(median 386k)</span></p>
+          <svg class="chart" viewBox="0 0 300 120" role="img" aria-label="Completion tokens for each of the 16 attempts, median 386k">
+            <desc>Each bar is a single attempt. The green bar identifies attempt 06, which finished before the timeout.</desc>
+            <path class="grid" d="M38 98.00H294"/><text x="32" y="101.50" text-anchor="end">0</text>
+            <path class="grid" d="M38 55.00H294"/><text x="32" y="58.50" text-anchor="end">250k</text>
+            <path class="grid" d="M38 12.00H294"/><text x="32" y="15.50" text-anchor="end">500k</text>
+            <rect class="effort-bar timeout" data-attempt="01" x="40.50" y="20.60" width="11" height="77.40"><title>Attempt 01 · 449,977 completion tokens</title></rect>
+            <rect class="effort-bar timeout" data-attempt="02" x="56.50" y="43.98" width="11" height="54.02"><title>Attempt 02 · 314,041 completion tokens</title></rect>
+            <rect class="effort-bar timeout" data-attempt="03" x="72.50" y="41.67" width="11" height="56.33"><title>Attempt 03 · 327,482 completion tokens</title></rect>
+            <rect class="effort-bar timeout" data-attempt="04" x="88.50" y="23.12" width="11" height="74.88"><title>Attempt 04 · 435,362 completion tokens</title></rect>
+            <rect class="effort-bar timeout" data-attempt="05" x="104.50" y="30.91" width="11" height="67.09"><title>Attempt 05 · 390,033 completion tokens</title></rect>
+            <rect class="effort-bar" data-attempt="06" x="120.50" y="39.24" width="11" height="58.76"><title>Attempt 06 · 341,651 completion tokens</title></rect>
+            <rect class="effort-bar timeout" data-attempt="07" x="136.50" y="28.35" width="11" height="69.65"><title>Attempt 07 · 404,954 completion tokens</title></rect>
+            <rect class="effort-bar timeout" data-attempt="08" x="152.50" y="43.53" width="11" height="54.47"><title>Attempt 08 · 316,674 completion tokens</title></rect>
+            <rect class="effort-bar timeout" data-attempt="09" x="168.50" y="28.07" width="11" height="69.93"><title>Attempt 09 · 406,587 completion tokens</title></rect>
+            <rect class="effort-bar timeout" data-attempt="10" x="184.50" y="38.63" width="11" height="59.37"><title>Attempt 10 · 345,159 completion tokens</title></rect>
+            <rect class="effort-bar timeout" data-attempt="11" x="200.50" y="32.15" width="11" height="65.85"><title>Attempt 11 · 382,842 completion tokens</title></rect>
+            <rect class="effort-bar timeout" data-attempt="12" x="216.50" y="24.07" width="11" height="73.93"><title>Attempt 12 · 429,852 completion tokens</title></rect>
+            <rect class="effort-bar timeout" data-attempt="13" x="232.50" y="30.24" width="11" height="67.76"><title>Attempt 13 · 393,932 completion tokens</title></rect>
+            <rect class="effort-bar timeout" data-attempt="14" x="248.50" y="33.67" width="11" height="64.33"><title>Attempt 14 · 374,000 completion tokens</title></rect>
+            <rect class="effort-bar timeout" data-attempt="15" x="264.50" y="33.38" width="11" height="64.62"><title>Attempt 15 · 375,715 completion tokens</title></rect>
+            <rect class="effort-bar timeout" data-attempt="16" x="280.50" y="29.87" width="11" height="68.13"><title>Attempt 16 · 396,082 completion tokens</title></rect>
+            <text x="46.00" y="112" text-anchor="middle">01</text>
+            <text x="94.00" y="112" text-anchor="middle">04</text>
+            <text x="158.00" y="112" text-anchor="middle">08</text>
+            <text x="222.00" y="112" text-anchor="middle">12</text>
+            <text x="286.00" y="112" text-anchor="middle">16</text>
+          </svg>
+        </div>
+        <div>
+          <p class="chart-title">Tool calls <span>(median 199)</span></p>
+          <svg class="chart" viewBox="0 0 300 120" role="img" aria-label="Tool calls for each of the 16 attempts, median 199">
+            <desc>Each bar is a single attempt. The green bar identifies attempt 06, which finished before the timeout.</desc>
+            <path class="grid" d="M38 98.00H294"/><text x="32" y="101.50" text-anchor="end">0</text>
+            <path class="grid" d="M38 55.00H294"/><text x="32" y="58.50" text-anchor="end">150</text>
+            <path class="grid" d="M38 12.00H294"/><text x="32" y="15.50" text-anchor="end">300</text>
+            <rect class="effort-bar timeout" data-attempt="01" x="40.50" y="25.76" width="11" height="72.24"><title>Attempt 01 · 252 tool calls</title></rect>
+            <rect class="effort-bar timeout" data-attempt="02" x="56.50" y="52.13" width="11" height="45.87"><title>Attempt 02 · 160 tool calls</title></rect>
+            <rect class="effort-bar timeout" data-attempt="03" x="72.50" y="19.74" width="11" height="78.26"><title>Attempt 03 · 273 tool calls</title></rect>
+            <rect class="effort-bar timeout" data-attempt="04" x="88.50" y="36.65" width="11" height="61.35"><title>Attempt 04 · 214 tool calls</title></rect>
+            <rect class="effort-bar timeout" data-attempt="05" x="104.50" y="46.97" width="11" height="51.03"><title>Attempt 05 · 178 tool calls</title></rect>
+            <rect class="effort-bar" data-attempt="06" x="120.50" y="51.56" width="11" height="46.44"><title>Attempt 06 · 162 tool calls</title></rect>
+            <rect class="effort-bar timeout" data-attempt="07" x="136.50" y="47.83" width="11" height="50.17"><title>Attempt 07 · 175 tool calls</title></rect>
+            <rect class="effort-bar timeout" data-attempt="08" x="152.50" y="63.03" width="11" height="34.97"><title>Attempt 08 · 122 tool calls</title></rect>
+            <rect class="effort-bar timeout" data-attempt="09" x="168.50" y="57.58" width="11" height="40.42"><title>Attempt 09 · 141 tool calls</title></rect>
+            <rect class="effort-bar timeout" data-attempt="10" x="184.50" y="40.38" width="11" height="57.62"><title>Attempt 10 · 201 tool calls</title></rect>
+            <rect class="effort-bar timeout" data-attempt="11" x="200.50" y="41.81" width="11" height="56.19"><title>Attempt 11 · 196 tool calls</title></rect>
+            <rect class="effort-bar timeout" data-attempt="12" x="216.50" y="37.80" width="11" height="60.20"><title>Attempt 12 · 210 tool calls</title></rect>
+            <rect class="effort-bar timeout" data-attempt="13" x="232.50" y="46.11" width="11" height="51.89"><title>Attempt 13 · 181 tool calls</title></rect>
+            <rect class="effort-bar timeout" data-attempt="14" x="248.50" y="32.93" width="11" height="65.07"><title>Attempt 14 · 227 tool calls</title></rect>
+            <rect class="effort-bar timeout" data-attempt="15" x="264.50" y="22.03" width="11" height="75.97"><title>Attempt 15 · 265 tool calls</title></rect>
+            <rect class="effort-bar timeout" data-attempt="16" x="280.50" y="12.86" width="11" height="85.14"><title>Attempt 16 · 297 tool calls</title></rect>
+            <text x="46.00" y="112" text-anchor="middle">01</text>
+            <text x="94.00" y="112" text-anchor="middle">04</text>
+            <text x="158.00" y="112" text-anchor="middle">08</text>
+            <text x="222.00" y="112" text-anchor="middle">12</text>
+            <text x="286.00" y="112" text-anchor="middle">16</text>
+          </svg>
+        </div>
+      </div>
+      <figcaption>Each bar is one attempt. Attempt 06 (green) finished in 39.2 minutes.</figcaption>
+    </figure>
+    <p>The 16 attempts used 6.08 million completion tokens and 178.8 million prompt tokens, including repeated context (98.7% cached). The agents made 3,254 tool calls, mostly in the terminal.</p>
+    <p>The verifier compiled each solver with <code>-O3</code> and timed it alongside ElastiQP on the same worker. One submission exceeded the 180-second verification budget, so I reran the verifier on the same code with more time.</p>
+  </details>
+
+  <figure class="benchmark" id="solver-benchmark" aria-labelledby="map-title" hidden>
+    <svg class="chart benchmark-map" viewBox="0 0 400 274" role="img" aria-labelledby="map-title map-desc">
+      <title id="map-title">ElastiQP and 16 DeepSeek trajectories in three dimensions</title>
+      <desc id="map-desc">The dotted gray line is the desired path. The orange path shows ElastiQP. The green paths show the 16 DeepSeek solvers.</desc>
+      <g id="benchmark-axes" aria-hidden="true"></g>
+      <polyline class="scene-planned" id="benchmark-desired"/>
+      <g class="sweep-guide" id="benchmark-path-guides"></g>
+      <g class="sweep-live" id="benchmark-sweep-paths"></g>
+    </svg>
+    <div class="chart-key">
+      <span><i class="desired" aria-hidden="true"></i>Desired path</span>
+      <span><i class="author" aria-hidden="true"></i>ElastiQP</span>
+      <span><i class="submissions" aria-hidden="true"></i>DeepSeek</span>
+    </div>
+    <div class="benchmark-controls">
+      <button class="benchmark-play" id="benchmark-play" type="button" hidden>Replay</button>
+      <input id="benchmark-time" aria-label="Shared solve time" type="range" min="0" max="1000" value="1000">
+      <output id="benchmark-clock" for="benchmark-time" aria-live="off"></output>
+    </div>
+    <p class="chart-title">Control steps completed</p>
+    <svg class="chart" viewBox="0 0 400 196" role="img" aria-labelledby="latency-title latency-desc">
+      <title id="latency-title">Completed control ticks by cumulative solve time in milliseconds</title>
+      <desc id="latency-desc">One line per solver. The moving vertical line marks the same elapsed solve time for all 17 runs. The time axis is logarithmic.</desc>
+      <g id="benchmark-timing-axes"></g>
+      <g class="sweep-progress" id="benchmark-progress-paths"></g>
+      <line class="sweep-clock" id="benchmark-timing-cursor" y1="12" y2="146"/>
+      <text x="222" y="190" text-anchor="middle">Cumulative solve time (ms, log scale)</text>
+    </svg>
+    <figcaption>Each solver advances along its own path as it computes the next action. The clock counts only time spent solving QPs.</figcaption>
+  </figure>
+  <details class="benchmark result-details" id="benchmark-individual" hidden>
+    <summary>Solve time by tick</summary>
+    <p>Each plot shows one solver’s time per step in microseconds on the same logarithmic scale. For ElastiQP, I used the run closest to its median total time on this rollout (seed 42).</p>
+    <div class="benchmark-timing-list" id="benchmark-timing-list"></div>
+  </details>
+
+  <h3>Which solver performed best?</h3>
+  <p>Solver 02 earned the highest runtime reward. Remarkably, it was typically faster than ElastiQP on the arm and inverse kinematics problems, yet it failed all 750 humanoid control checks. This shows that DeepSeek's optimal solution failed to generalize well to the most complex systems we examined.</p>
+  <figure class="empirical-chart" id="reward-spectrum">
+    <svg class="chart" viewBox="0 0 560 258" role="img" aria-labelledby="spectrum-title spectrum-desc">
+      <title id="spectrum-title">Correctness versus runtime reward for all sixteen submissions</title>
+      <desc id="spectrum-desc">Each point represents a solver submission. Attempt 02 has the highest runtime reward, 11 the highest correctness reward, 04 the lowest correctness reward, and 16 the lowest runtime reward. Attempt 07 combines relatively high values on both axes.</desc>
+      <text x="48" y="12">Runtime reward</text>
+      <path class="grid" d="M48 211.00H515 M48.00 22V211"/><text x="40" y="215.00" text-anchor="end">0</text><text x="48.00" y="230" text-anchor="middle">0</text>
+      <path class="grid" d="M48 163.75H515 M164.75 22V211"/><text x="40" y="167.75" text-anchor="end">0.25</text><text x="164.75" y="230" text-anchor="middle">0.25</text>
+      <path class="grid" d="M48 116.50H515 M281.50 22V211"/><text x="40" y="120.50" text-anchor="end">0.5</text><text x="281.50" y="230" text-anchor="middle">0.5</text>
+      <path class="grid" d="M48 69.25H515 M398.25 22V211"/><text x="40" y="73.25" text-anchor="end">0.75</text><text x="398.25" y="230" text-anchor="middle">0.75</text>
+      <path class="grid" d="M48 22.00H515 M515.00 22V211"/><text x="40" y="26.00" text-anchor="end">1</text><text x="515.00" y="230" text-anchor="middle">1</text>
+      <text x="282" y="251" text-anchor="middle">Correctness reward</text>
+      <circle class="reward-dot" data-attempt="01" cx="510.33" cy="162.86" r="4.3"><title>Solver 01 · correctness 0.990, runtime 0.255, WVC 0.929</title></circle>
+      <circle class="reward-dot" data-attempt="03" cx="497.49" cy="182.78" r="4.3"><title>Solver 03 · correctness 0.963, runtime 0.149, WVC 0.924</title></circle>
+      <circle class="reward-dot" data-attempt="05" cx="504.63" cy="109.93" r="4.3"><title>Solver 05 · correctness 0.978, runtime 0.535, WVC 0.973</title></circle>
+      <circle class="reward-dot" data-attempt="06" cx="500.84" cy="167.63" r="4.3"><title>Solver 06 · correctness 0.970, runtime 0.229, WVC 0.926</title></circle>
+      <circle class="reward-dot" data-attempt="08" cx="497.83" cy="181.69" r="4.3"><title>Solver 08 · correctness 0.963, runtime 0.155, WVC 0.901</title></circle>
+      <circle class="reward-dot" data-attempt="09" cx="503.70" cy="172.89" r="4.3"><title>Solver 09 · correctness 0.976, runtime 0.202, WVC 0.976</title></circle>
+      <circle class="reward-dot" data-attempt="10" cx="502.29" cy="163.18" r="4.3"><title>Solver 10 · correctness 0.973, runtime 0.253, WVC 0.973</title></circle>
+      <circle class="reward-dot" data-attempt="12" cx="376.29" cy="176.16" r="4.3"><title>Solver 12 · correctness 0.703, runtime 0.184, WVC 0.703</title></circle>
+      <circle class="reward-dot" data-attempt="13" cx="502.36" cy="169.37" r="4.3"><title>Solver 13 · correctness 0.973, runtime 0.220, WVC 0.973</title></circle>
+      <circle class="reward-dot" data-attempt="14" cx="473.87" cy="164.80" r="4.3"><title>Solver 14 · correctness 0.912, runtime 0.244, WVC 0.905</title></circle>
+      <circle class="reward-dot" data-attempt="15" cx="475.58" cy="166.33" r="4.3"><title>Solver 15 · correctness 0.916, runtime 0.236, WVC 0.892</title></circle>
+      <circle class="reward-dot selected" data-attempt="02" cx="435.85" cy="69.72" r="5.5"><title>Solver 02 · correctness 0.831, runtime 0.748, WVC 0.830</title></circle>
+      <text class="dot-label" x="425.85" y="60.72" text-anchor="end">02</text>
+      <circle class="reward-dot selected low" data-attempt="04" cx="185.85" cy="191.86" r="5.5"><title>Solver 04 · correctness 0.295, runtime 0.101, WVC 0.295</title></circle>
+      <text class="dot-label" x="195.85" y="183.86" text-anchor="start">04</text>
+      <circle class="reward-dot selected" data-attempt="07" cx="497.39" cy="85.38" r="5.5"><title>Solver 07 · correctness 0.962, runtime 0.665, WVC 0.962</title></circle>
+      <text class="dot-label" x="505.39" y="77.38" text-anchor="start">07</text>
+      <circle class="reward-dot selected" data-attempt="11" cx="511.45" cy="174.22" r="5.5"><title>Solver 11 · correctness 0.992, runtime 0.195, WVC 0.992</title></circle>
+      <text class="dot-label" x="520.45" y="178.22" text-anchor="start">11</text>
+      <circle class="reward-dot selected low" data-attempt="16" cx="496.59" cy="206.92" r="5.5"><title>Solver 16 · correctness 0.961, runtime 0.022, WVC 0.913</title></circle>
+      <text class="dot-label" x="486.59" y="198.92" text-anchor="end">16</text>
+    </svg>
+    <figcaption>Each point represents one solver across all eight test sets. A failed check contributes zero to both rewards.</figcaption>
+  </figure>
+  <p>Solver 07 earned the second-highest runtime reward and passed 612 of the humanoid checks. Solver 11 passed all 750, with a median slowdown of 32× relative to ElastiQP.</p>
+  <details class="result-details">
+    <summary>Mean rewards by test set</summary>
+    <figure class="empirical-chart" id="mean-rewards">
+
+      <p>Across the eight test sets, the mean runtime reward was 0.275 and the mean weighted violation cost (WVC) reward was 0.879.</p>
+      <div class="reward-score-grid reward-score-heading" aria-hidden="true"><span>Test set</span><span>Correctness</span><span>Runtime</span><span>WVC</span></div>
+      <p class="reward-score-group">Test sets from the paper</p>
+      <div class="reward-score-grid reward-score-row" role="group" aria-label="Maros–Mészáros">
+        <span class="reward-score-label">Maros–Mészáros</span>
+        <span class="reward-score-cell correctness" role="img" aria-label="Correctness 0.81" title="Correctness: 0.8051"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 80.5147%"></i></span><b aria-hidden="true">0.81</b></span>
+        <span class="reward-score-cell runtime" role="img" aria-label="Runtime 0.26" title="Runtime: 0.2572"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 25.7176%"></i></span><b aria-hidden="true">0.26</b></span>
+        <span class="reward-score-cell wvc" role="img" aria-label="WVC 0.80" title="WVC: 0.7986"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 79.8577%"></i></span><b aria-hidden="true">0.80</b></span>
+      </div>
+      <div class="reward-score-grid reward-score-row" role="group" aria-label="Differential inverse kinematics">
+        <span class="reward-score-label">Differential inverse kinematics</span>
+        <span class="reward-score-cell correctness" role="img" aria-label="Correctness 1.00" title="Correctness: 1.0000"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 100.0000%"></i></span><b aria-hidden="true">1.00</b></span>
+        <span class="reward-score-cell runtime" role="img" aria-label="Runtime 0.43" title="Runtime: 0.4298"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 42.9767%"></i></span><b aria-hidden="true">0.43</b></span>
+        <span class="reward-score-cell wvc" role="img" aria-label="WVC 1.00" title="WVC: 1.0000"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 100.0000%"></i></span><b aria-hidden="true">1.00</b></span>
+      </div>
+      <div class="reward-score-grid reward-score-row" role="group" aria-label="Arm operational-space control">
+        <span class="reward-score-label">Arm operational-space control</span>
+        <span class="reward-score-cell correctness" role="img" aria-label="Correctness 1.00" title="Correctness: 0.9996"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 99.9625%"></i></span><b aria-hidden="true">1.00</b></span>
+        <span class="reward-score-cell runtime" role="img" aria-label="Runtime 0.42" title="Runtime: 0.4193"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 41.9294%"></i></span><b aria-hidden="true">0.42</b></span>
+        <span class="reward-score-cell wvc" role="img" aria-label="WVC 1.00" title="WVC: 0.9996"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 99.9625%"></i></span><b aria-hidden="true">1.00</b></span>
+      </div>
+      <div class="reward-score-grid reward-score-row" role="group" aria-label="Bimanual inverse kinematics">
+        <span class="reward-score-label">Bimanual inverse kinematics</span>
+        <span class="reward-score-cell correctness" role="img" aria-label="Correctness 0.94" title="Correctness: 0.9375"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 93.7500%"></i></span><b aria-hidden="true">0.94</b></span>
+        <span class="reward-score-cell runtime" role="img" aria-label="Runtime 0.36" title="Runtime: 0.3593"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 35.9258%"></i></span><b aria-hidden="true">0.36</b></span>
+        <span class="reward-score-cell wvc" role="img" aria-label="WVC 0.94" title="WVC: 0.9375"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 93.7500%"></i></span><b aria-hidden="true">0.94</b></span>
+      </div>
+      <div class="reward-score-grid reward-score-row" role="group" aria-label="Humanoid whole-body control">
+        <span class="reward-score-label">Humanoid whole-body control</span>
+        <span class="reward-score-cell correctness" role="img" aria-label="Correctness 0.83" title="Correctness: 0.8297"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 82.9750%"></i></span><b aria-hidden="true">0.83</b></span>
+        <span class="reward-score-cell runtime" role="img" aria-label="Runtime 0.09" title="Runtime: 0.0909"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 9.0920%"></i></span><b aria-hidden="true">0.09</b></span>
+        <span class="reward-score-cell wvc" role="img" aria-label="WVC 0.83" title="WVC: 0.8295"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 82.9536%"></i></span><b aria-hidden="true">0.83</b></span>
+      </div>
+      <p class="reward-score-group">Additional test sets</p>
+      <div class="reward-score-grid reward-score-row" role="group" aria-label="Synthetic static checks and replays">
+        <span class="reward-score-label">Synthetic static checks and replays</span>
+        <span class="reward-score-cell correctness" role="img" aria-label="Correctness 0.76" title="Correctness: 0.7600"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 76.0000%"></i></span><b aria-hidden="true">0.76</b></span>
+        <span class="reward-score-cell runtime" role="img" aria-label="Runtime 0.18" title="Runtime: 0.1754"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 17.5407%"></i></span><b aria-hidden="true">0.18</b></span>
+        <span class="reward-score-cell wvc" role="img" aria-label="WVC 0.62" title="WVC: 0.6224"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 62.2412%"></i></span><b aria-hidden="true">0.62</b></span>
+      </div>
+      <div class="reward-score-grid reward-score-row" role="group" aria-label="Scalar closed-loop rollout">
+        <span class="reward-score-label">Scalar closed-loop rollout</span>
+        <span class="reward-score-cell correctness" role="img" aria-label="Correctness 0.94" title="Correctness: 0.9375"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 93.7500%"></i></span><b aria-hidden="true">0.94</b></span>
+        <span class="reward-score-cell runtime" role="img" aria-label="Runtime 0.30" title="Runtime: 0.2952"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 29.5169%"></i></span><b aria-hidden="true">0.30</b></span>
+        <span class="reward-score-cell wvc" role="img" aria-label="WVC 0.94" title="WVC: 0.9375"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 93.7456%"></i></span><b aria-hidden="true">0.94</b></span>
+      </div>
+      <div class="reward-score-grid reward-score-row" role="group" aria-label="Spatial closed-loop rollouts">
+        <span class="reward-score-label">Spatial closed-loop rollouts</span>
+        <span class="reward-score-cell correctness" role="img" aria-label="Correctness 0.91" title="Correctness: 0.9086"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 90.8583%"></i></span><b aria-hidden="true">0.91</b></span>
+        <span class="reward-score-cell runtime" role="img" aria-label="Runtime 0.17" title="Runtime: 0.1695"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 16.9547%"></i></span><b aria-hidden="true">0.17</b></span>
+        <span class="reward-score-cell wvc" role="img" aria-label="WVC 0.91" title="WVC: 0.9077"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 90.7681%"></i></span><b aria-hidden="true">0.91</b></span>
+      </div>
+      <figcaption>Each bar shows the mean reward across the 16 attempts on a scale of 0 to 1.</figcaption>
+    </figure>
+  </details>
+
+  <h3>Weighted violation cost as a goodness metric</h3>
+  <p>Given that the weighted violation cost already appears in the elastic objective, how much do we gain by measuring it separately? To get a sense of this, we can compare solvers 07 and 08, both of which passed all 150 of our synthetic static checks.</p>
+  <figure class="empirical-chart" id="wvc-comparison" aria-labelledby="wvc-comparison-title">
+    <p class="chart-title" id="wvc-comparison-title">Mean WVC reward on the synthetic QPs</p>
+    <div class="reward-score-grid reward-score-heading" aria-hidden="true"><span>Checks</span><span>Solver 07</span><span>Solver 08</span></div>
+    <div class="reward-score-grid reward-score-row" role="group" aria-label="90 dense conflict checks">
+      <span class="reward-score-label">90 dense conflict checks</span>
+      <span class="reward-score-cell wvc" role="img" aria-label="Solver 07, 1.00"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 100%"></i></span><b>1.00</b></span>
+      <span class="reward-score-cell wvc" role="img" aria-label="Solver 08, 0.17"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 16.5248%"></i></span><b>0.17</b></span>
+    </div>
+    <div class="reward-score-grid reward-score-row" role="group" aria-label="Other 60 checks">
+      <span class="reward-score-label">Other 60 checks</span>
+      <span class="reward-score-cell wvc" role="img" aria-label="Solver 07, 1.00"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 100%"></i></span><b>1.00</b></span>
+      <span class="reward-score-cell wvc" role="img" aria-label="Solver 08, 1.00"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 99.9999%"></i></span><b>1.00</b></span>
+    </div>
+    <div class="reward-score-grid reward-score-row" role="group" aria-label="All 150 checks">
+      <span class="reward-score-label">All 150 checks</span>
+      <span class="reward-score-cell wvc" role="img" aria-label="Solver 07, 1.00"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 100%"></i></span><b>1.00</b></span>
+      <span class="reward-score-cell wvc" role="img" aria-label="Solver 08, 0.50"><span class="reward-score-track" aria-hidden="true"><i style="--reward: 49.9148%"></i></span><b>0.50</b></span>
+    </div>
+  </figure>
+  <p>Almost the entire difference came from the 90 dense conflict checks. Both solvers were within our tolerance for each individual constraint violation. Once we weighted and summed the violations, however, the error in WVC exceeded 10<sup>−8</sup> on all 90 checks for solver 08 and on none for solver 07.</p>
+
+  <h3>Warm-starting the QP solver</h3>
+  <p>In QP solvers, we differentiate between <em>warm-starting</em> and <em>cold-starting</em>. In cold-starting, we solve the QP from scratch, while in warm-starting, we initialize the QP solver with approximate solutions, constraints, or other useful info. Warm-starting can typically involve carrying over information from the prior time step in a trajectory as an initialization.</p>
+  <p>I was curious if DeepSeek's solvers would effectively utilize warm starts to decrease solve time. In the starter code, we gave the agent separate <code>setup()</code> and <code>update()</code> functions. This was intended to allow the model to leverage warm-starting directly in its implementation.</p>
+  <figure class="empirical-chart" id="warm-start-comparison">
+    <p class="chart-title">Median solve time on the 46-variable dense conflict test</p>
+    <dl class="solve-times">
+      <div>
+        <dt>Fresh solver</dt>
+        <dd><span>ElastiQP</span><span class="time-track" aria-hidden="true"><i style="width: 16.04%"></i></span><span>546 µs</span></dd>
+        <dd><span>Solver 11</span><span class="time-track" aria-hidden="true"><i style="width: 100%"></i></span><span>3,404 µs</span></dd>
+      </div>
+      <div>
+        <dt>Same solver, updated vectors</dt>
+        <dd><span>ElastiQP</span><span class="time-track" aria-hidden="true"><i style="width: 0.89%"></i></span><span>30 µs</span></dd>
+        <dd><span>Solver 11</span><span class="time-track" aria-hidden="true"><i style="width: 98.72%"></i></span><span>3,361 µs</span></dd>
+      </div>
+    </dl>
+    <figcaption>Both solvers passed all 24 fresh solves and all 21 updates. Timings include setup or update and the solve itself.</figcaption>
+  </figure>
+  <p>On the larger dense conflict QPs, ElastiQP was about 18 times faster when we updated the solver. The authors reuse the factorization of the quadratic cost matrix and start with the set of constraints that were active at the previous time step.</p>
+  <p>Solver 11 took about 3.4 ms regardless of whether we called <code>setup()</code> or <code>update()</code>. In reading through the implementation, I noticed that the agent had actually saved the solution at each time step. It used this solution to refine the current action but started its interior-point method from scratch on the next QP.</p>
+</section>
+
+<section aria-labelledby="conclusion">
+  <h2 id="conclusion">Conclusion</h2>
+  <p>On the second day of my work trial, I spent roughly six to eight hours building and experimenting with this environment. I’m no stranger to designing RL environments, but almost all of my prior work has been in theoretical physics, quantum computation, or quantum information. What surprised me was how naturally this paper lent itself to a task that was well specified, open-ended, and challenging for our target model. I’ve often struggled to strike that balance when starting from physics papers.</p>
+
+  <p>Several of DeepSeek’s solvers performed well on simpler systems but struggled to generalize to humanoid control. DeepSeek’s most accurate solver passed every humanoid check. What set the authors’ implementation of ElastiQP apart was its speed. When I compared each solver with ElastiQP on the humanoid QPs both solved correctly, ElastiQP had a lower median runtime in every case. To me, these results highlight the importance of including out-of-distribution test cases and measuring additional goodness metrics (like runtime) alongside correctness.</p>
+
+  <p>The results I’ve shared here are the ones I had at the end of my work trial. Looking back, I can think of three aspects of the environment I would have liked to explore further.</p>
+
+  <p>First, I chose the 45-minute cutoff largely to give myself time to digest the results before my end-of-day update to the team. Given that 15 of the 16 agents reached that limit, I wonder how much the cutoff affected DeepSeek’s performance.</p>
+
+  <p>Second, the WVC and correctness rewards were often highly correlated. I like the idea of a separate goodness metric that probes the <em>elastic</em> part of the solver, but I’m less sure we needed a separate reward for it. Could we have dropped the WVC reward and designed more test cases where passing depended on getting the tradeoff between conflicting constraints right?</p>
+
+  <p>Finally, I’d like to explore the use of online QP simulations as out-of-distribution tests. In particular, what goodness metrics can we define in a closed-loop simulation that we can’t capture by replaying a precomputed trajectory?</p>
+</section>
+
+<div class="rl-endmatter">
+  <section id="post-citation" aria-labelledby="cite-this-post">
+    <div class="citation-heading">
+      <h3 id="cite-this-post">Cite this post</h3>
+      <div class="citation-actions">
+        <button type="button" data-copy="citation-text" aria-live="polite">Copy citation</button>
+        <button type="button" data-copy="citation-bibtex" aria-live="polite">Copy BibTeX</button>
+      </div>
+    </div>
+    <div role="status" id="citation-status"></div>
+    <p id="citation-text">Nate S. Woodward. <cite>Building RL environments for R&amp;D—a case study in robot control</cite>. 2026.</p>
+    <details class="result-details">
+      <summary>View BibTeX</summary>
+      <pre><code id="citation-bibtex">@misc{woodward2026rlenvs,
+  author = {Woodward, Nate S.},
+  title = {Building {RL} environments for {R\&amp;D}---a case study in robot control},
+  year = {2026},
+  howpublished = {Blog post}
+}</code></pre>
+    </details>
+  </section>
+
+  <h3>References</h3>
+  <ol>
+    <li>Daniel Morton, Jon Arrizabalaga, Zachary Manchester, and Marco Pavone. <cite>ElastiQP: An Always-Feasible QP Solver for Constrained Robot Control</cite>. 2026. <a href="https://arxiv.org/abs/2609.19080">arXiv:2609.19080</a> · <a href="https://github.com/StanfordASL/elastiqp">Source code</a></li>
+    <li id="ref-harbor">Harbor Framework Team. <cite>Harbor: A framework for evaluating and optimizing agents and models in container environments</cite>. 2026. <a href="https://doi.org/10.5281/zenodo.20953922">DOI 10.5281/zenodo.20953922</a> · <a href="https://github.com/harbor-framework/harbor">Source code</a></li>
+    <li id="ref-kanigel">Robert Kanigel. <cite>Apprentice to Genius: The Making of a Scientific Dynasty</cite>. Macmillan, 1986. <a href="https://books.google.com/books/about/Apprentice_to_Genius.html?id=9eNsAAAAMAAJ">Book record</a></li>
+    <li id="ref-axions">Adam Burrows, Michael S. Turner, and R. P. Brinkmann. <cite>Axions and SN 1987A</cite>. Physical Review D 39, 1020 (1989). <a href="https://doi.org/10.1103/PhysRevD.39.1020">DOI 10.1103/PhysRevD.39.1020</a></li>
+  </ol>
+</div>
