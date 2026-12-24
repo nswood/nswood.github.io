@@ -205,6 +205,10 @@ redirect_from:
   </div>
   <ul class="rh-paper-list">
     <li>
+      <a href="https://huggingface.co/datasets/{{ site.author.huggingface }}/elastiqp-rl">ElastiQP RL environment for robot control</a>
+      <span class="rh-paper-venues">6,615 checks across 8 test sets</span>
+    </li>
+    <li>
       <a href="https://huggingface.co/datasets/{{ site.author.huggingface }}/arxiv-data-seeds">arXiv Problem Seeds and Worked Examples</a>
       <span class="rh-paper-venues">9,738 seeds from 606 papers</span>
     </li>
