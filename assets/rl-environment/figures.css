@@ -9,6 +9,10 @@
   font-size: 18px;
 }
 .rh-blog-prose * { box-sizing: border-box; }
+.rl-dataset a { display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; }
+.rl-dataset img { flex: none; }
+.rl-dataset span { text-decoration: underline; text-underline-offset: .19em; }
+.rl-dataset a:hover span { text-decoration-thickness: 2px; }
 .rh-blog-prose h2 {
   margin: 37px 0 10px;
   font-size: clamp(25px, 4.3vw, 34px);

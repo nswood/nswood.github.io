@@ -1,6 +1,7 @@
 ---
 title: "Building RL environments for R&D—a case study in robot control"
 date: 2026-12-24
+dataset_url: https://huggingface.co/datasets/nswoodward/elastiqp-rl
 excerpt: "I turned a paper on robot control into an RL environment and tested 16 solvers written by DeepSeek. What do we miss if we reward correctness alone?"
 stylesheet: /assets/rl-environment/figures.css
 scripts:
@@ -9,6 +10,16 @@ scripts:
   - /assets/rl-environment/performance-data.js
   - /assets/rl-environment/performance.js
 ---
+
+{% capture dataset_link %}
+<p class="rl-dataset">
+  <a href="{{ page.dataset_url }}">
+    <img src="{{ '/images/hugging-face.svg' | relative_url }}" width="24" height="24" alt="">
+    <span>ElastiQP RL on Hugging Face</span>
+  </a>
+</p>
+{% endcapture %}
+{{ dataset_link }}
 
 <p id="introduction">Recently, I was on a work trial in San Francisco with an RL data lab (to remain anonymous). I'll leave the actual task they gave me unspecified, but the TL;DR was to make hard and interesting data for a specific frontier model. In this blog post, I'll describe one of the RL environments produced by my pipeline that I found particularly interesting and talk through some of the core design decisions I made along the way. </p>
 <p>I chose to focus on building RL environments for R&amp;D, an area I’ve explored in academia and at neolabs. In my prior approaches, I've used research papers as starting seeds for environments, but this time I focused on papers with public GitHub repositories. These paper-repo pairs allowed me to create tasks that combined substantial coding / SWE work with deep reasoning about the underlying research approach.</p>
@@ -404,7 +415,7 @@ scripts:
   <h3>Task</h3>
   <p>As we've discussed, the design, optimization, and implementation of an elastic QP solver are complex, but the actual function of a QP solver is simple to describe. This specificity allows us to frame the RL task as extremely open-ended without sacrificing our ability to verify candidate solutions. We can task the agent with building an elastic QP solver from scratch and let it decide how.</p>
 
-  <p>The Harbor prompt below showcases the simple and open-ended task we were able to construct from this research problem:</p>
+  <p>I’ve shared the <a href="{{ page.dataset_url }}">full task on Hugging Face</a>, including the starter code, test cases, and verifier. Here’s the prompt I gave the agent.</p>
 
   <figure class="harbor-task" id="environment" aria-labelledby="harbor-title">
     <figcaption class="harbor-title" id="harbor-title">Harbor task <a href="#ref-harbor" aria-label="Reference 2, Harbor Framework">[2]</a></figcaption>
@@ -942,4 +953,5 @@ public:
     <li id="ref-kanigel">Robert Kanigel. <cite>Apprentice to Genius: The Making of a Scientific Dynasty</cite>. Macmillan, 1986. <a href="https://books.google.com/books/about/Apprentice_to_Genius.html?id=9eNsAAAAMAAJ">Book record</a></li>
     <li id="ref-axions">Adam Burrows, Michael S. Turner, and R. P. Brinkmann. <cite>Axions and SN 1987A</cite>. Physical Review D 39, 1020 (1989). <a href="https://doi.org/10.1103/PhysRevD.39.1020">DOI 10.1103/PhysRevD.39.1020</a></li>
   </ol>
+  {{ dataset_link }}
 </div>
